@@ -1,0 +1,53 @@
+# Local demo stack. Copy .env.example to .env first; every ${VAR:?} below fails fast if it is missing.
+# Only the API is exposed on the LAN (the phone needs it). Postgres and Mosquitto bind to localhost.
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    environment:
+      MQTT_BACKEND_USERNAME: ${MQTT_BACKEND_USERNAME:?set in .env}
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?set in .env}
+      MQTT_SIMULATOR_USERNAME: ${MQTT_SIMULATOR_USERNAME:?set in .env}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set in .env}
+    volumes:
+      - ./infra/mosquitto:/mosquitto/config:ro
+      - mosquitto-data:/mosquitto/data
+    ports:
+      - "127.0.0.1:${MQTT_HOST_PORT:-1883}:1883"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/FleetMonitor.Api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+    ports:
+      - "${API_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  mosquitto-data:

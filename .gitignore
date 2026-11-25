@@ -1,0 +1,22 @@
+# Secrets
+.env
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# IDEs / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Mobile (React Native / Android)
+node_modules/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/local.properties
+*.apk

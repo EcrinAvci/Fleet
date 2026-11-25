@@ -1,0 +1,199 @@
+# FleetMonitor: project brief for Claude Code
+
+This is a take-home assignment: a backend service and a mobile app that let an operations team monitor remote vehicles (drones). I have **5 calendar days** and will be **interviewed on every line**, so:
+
+- Build in the phases below. **Stop at the end of each phase**: summarize what you built, which files matter, and any decision you made that is not in this file. Wait for my review before the next phase.
+- Prefer boring, readable code over clever code. If you are about to add a library, pattern or layer that is not listed here, **ask first**.
+- If you must deviate from a decision in this file, say so explicitly at the end of the phase so I can update `docs/TECHNICAL_DECISIONS.md`.
+- Run the tests before declaring a phase done. Commit at the end of each phase (after tests pass) with a clear message.
+- Never commit secrets. Configuration comes from environment variables; `.env.example` holds placeholders.
+
+## What the assignment requires (non-negotiable)
+
+1. The mobile app talks to **our backend**. No hardcoded sample data shown as live data.
+2. Data **survives a backend restart** (PostgreSQL).
+3. Authentication and authorization, **enforced in the backend**, not only in the UI.
+4. A working mechanism that **pushes changing vehicle data** to the app.
+5. README with prerequisites, configuration and run instructions; tests with instructions; screenshots or video.
+6. No over-engineering: anything complex must be justifiable.
+
+## Decisions already made (do not change without asking)
+
+| Area | Decision |
+| --- | --- |
+| Architecture | **Modular monolith**: one ASP.NET Core project, one folder per module, modules talk through interfaces in-process. No microservices. |
+| Backend | **.NET 10** (LTS), ASP.NET Core **minimal APIs** grouped per module (`MapGroup`). |
+| Database | **PostgreSQL** via **EF Core + Npgsql**. Migrations applied automatically at startup. Use `DbContext` directly: **no repository pattern, no MediatR, no AutoMapper, no CQRS**. |
+| Auth | **ASP.NET Core Identity** (password hashing, lockout) + **own JWT**: access token 15 min, refresh token 7 days, stored **hashed**, **rotated** on every use. Reuse of a revoked refresh token revokes all of that user's tokens. Standard `JwtBearer` validation so an external IdP (Keycloak/Entra) could be swapped in by config. **No Keycloak.** |
+| Vehicle → backend | **MQTT** via **Eclipse Mosquitto** broker; backend subscribes with **MQTTnet** (MQTT 5). QoS 1. |
+| Backend → app | **SignalR** hub. The server decides group membership; clients never subscribe themselves. |
+| Offline detection | Last Will message (immediate) **plus** a `BackgroundService` that runs every 10 s and marks vehicles offline after 60 s of silence. Both values configurable. |
+| Mobile | **Bare React Native** (TypeScript), Android only, delivered as an **APK**. Maps: **MapLibre** (`@maplibre/maplibre-react-native`) with OpenStreetMap raster tiles (no API key). Live updates: `@microsoft/signalr`. Tokens: `react-native-keychain`. |
+| Run | `docker compose up` starts postgres, mosquitto, api, simulator. |
+| Time | UTC everywhere, `timestamptz` in the database, ISO 8601 on the wire. |
+
+## Repository layout
+
+```
+/
+├── CLAUDE.md
+├── README.md
+├── docs/TECHNICAL_DECISIONS.md      (I write this; do not overwrite)
+├── docs/screenshots/
+├── docker-compose.yml
+├── .env.example
+├── infra/mosquitto/                 (mosquitto.conf + entrypoint that builds the password file from env vars)
+├── backend/
+│   ├── FleetMonitor.sln
+│   ├── src/FleetMonitor.Api/
+│   │   ├── Modules/Auth/
+│   │   ├── Modules/Access/          (the ONE place that decides who sees what)
+│   │   ├── Modules/Vehicles/        (REST: vehicles, track, events)
+│   │   ├── Modules/Ingest/          (MQTT subscriber, validation, persistence)
+│   │   ├── Modules/Realtime/        (SignalR hub, broadcaster, offline monitor)
+│   │   ├── Modules/Admin/
+│   │   └── Infrastructure/Persistence/ (DbContext, entities, migrations, seed)
+│   └── tests/FleetMonitor.Api.Tests/
+├── simulator/FleetMonitor.Simulator/ (.NET console app)
+└── mobile/                           (bare React Native, TypeScript)
+```
+
+## Domain and roles
+
+- **Roles** (exactly one per user): `Viewer`, `Operator`, `Admin`.
+- **Fleets**: users are assigned to fleets. `Admin` sees all fleets regardless of assignment.
+- Fleet assignments are **read from the database on every request**, not put in the token, so removing an assignment takes effect immediately.
+
+| Capability | Viewer | Operator | Admin |
+| --- | --- | --- | --- |
+| List / map vehicles of own fleets | ✓ | ✓ | ✓ (all fleets) |
+| Summary fields: status, connectivity, position, battery, last seen | ✓ | ✓ | ✓ |
+| Full telemetry: altitude, speed, heading, `extra` | – | ✓ | ✓ |
+| Track history and status events | – | ✓ | ✓ |
+| Admin endpoints | – | – | ✓ |
+
+**Response rules:** a vehicle the user cannot see → **404** (do not reveal it exists). A visible vehicle but insufficient role for the feature → **403**. Errors as `ProblemDetails`, no stack traces outside Development.
+
+**Operational status** (reported by the vehicle): `Active`, `Idle`, `Charging`, `Fault`, `Maintenance`.
+**Connectivity** (derived by the backend): `Online`, `Offline`. Keep these two separate everywhere.
+
+## Data model
+
+| Table | Columns (key ones) | Notes |
+| --- | --- | --- |
+| Identity tables | `AppUser : IdentityUser<Guid>` + `DisplayName` | Roles via Identity roles. |
+| `fleets` | `id`, `name` | |
+| `user_fleets` | `user_id`, `fleet_id` | PK on both. |
+| `vehicles` | `id` (uuid), `code` (unique, e.g. `DRN-IST-01`), `name`, `type` (`Drone`), `fleet_id`, `created_at` | `code` is used in MQTT topics. |
+| `vehicle_states` | `vehicle_id` (PK), `status`, `connectivity`, `last_seen_at` (server receive time), `last_telemetry_at` (vehicle time), `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `extra` (jsonb), `updated_at` | One row per vehicle: the latest state. |
+| `telemetry` | `id` (bigserial), `vehicle_id`, `seq`, `recorded_at`, `received_at`, `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `status`, `extra` (jsonb) | **Unique (`vehicle_id`, `seq`)** for idempotency. Index (`vehicle_id`, `recorded_at` desc). |
+| `vehicle_events` | `id`, `vehicle_id`, `type` (`StatusChanged`, `WentOffline`, `CameOnline`), `from_value`, `to_value`, `occurred_at` | Index (`vehicle_id`, `occurred_at` desc). |
+| `refresh_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `created_at`, `revoked_at`, `replaced_by_id` | |
+
+## MQTT contract
+
+- Telemetry topic: `vehicles/{code}/telemetry`, QoS 1.
+
+```json
+{
+  "seq": 1042,
+  "ts": "2026-11-25T11:42:07.123Z",
+  "status": "Active",
+  "lat": 41.0151, "lon": 28.9795,
+  "altitudeM": 120.5, "batteryPct": 76.0,
+  "speedMps": 12.3, "headingDeg": 270.0,
+  "extra": { "motorTempC": 48.2 }
+}
+```
+
+- Connection topic: `vehicles/{code}/connection`. The vehicle publishes `{"state":"online"}` after connecting and sets a **Last Will** of `{"state":"offline"}` on the same topic.
+- Mosquitto: `allow_anonymous false`, two users from env vars: `backend` (subscribe) and `simulator` (publish). Per-vehicle credentials and ACLs are deliberately out of scope.
+
+### Ingest rules
+
+1. Ignore and log messages for unknown vehicle codes or malformed payloads. Validate: lat ∈ [-90, 90], lon ∈ [-180, 180], battery ∈ [0, 100], `ts` not more than 5 min in the future.
+2. In **one transaction**:
+   - `INSERT` into `telemetry` with `ON CONFLICT (vehicle_id, seq) DO NOTHING` (QoS 1 can deliver duplicates).
+   - Update `vehicle_states` **only if `ts` is newer than `last_telemetry_at`** (use a conditional `UPDATE ... WHERE last_telemetry_at < @ts`, so it is safe under concurrency). Late messages go to history only.
+   - Always set `last_seen_at = now()`. If the vehicle was `Offline`, set `Online` and write a `CameOnline` event.
+   - If `status` changed, write a `StatusChanged` event.
+3. **After commit**, hand the change to the Realtime module for broadcast.
+4. Connection topic `offline` → mark `Offline` immediately, write `WentOffline`, broadcast.
+
+## REST API (`/api`)
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/auth/login` | anyone | `{email, password}` → `{accessToken, refreshToken, expiresIn, user}`. Rate limited. Lockout after 5 failures. |
+| POST | `/auth/refresh` | anyone | Rotation, reuse detection. |
+| POST | `/auth/logout` | auth | Revokes the given refresh token. |
+| GET | `/me` | auth | User, role, fleets. |
+| GET | `/fleets` | auth | Visible fleets. |
+| GET | `/vehicles?fleetId=&status=&connectivity=` | auth | Latest state, shaped by role (summary vs full DTO). |
+| GET | `/vehicles/{id}` | auth | 404 if not visible. |
+| GET | `/vehicles/{id}/track?from=&to=` | Operator+ | Default last 60 min, max window 24 h, at most 5,000 points, ordered ascending, `truncated` flag. |
+| GET | `/vehicles/{id}/events?limit=` | Operator+ | Newest first, default 50. |
+| GET | `/admin/users` | Admin | |
+| PUT | `/admin/users/{id}/fleets` | Admin | Replace the user's fleet assignments. |
+| POST | `/admin/vehicles` | Admin | Register a vehicle. |
+| GET | `/health` | anyone | Checks DB connectivity. |
+
+## SignalR
+
+- Hub: `/hubs/vehicles`. Token via `access_token` query string (configure `JwtBearerEvents.OnMessageReceived` for that path).
+- On connect, the server resolves the user's role and fleets via the **Access module** and adds the connection to `fleet:{fleetId}:summary` (Viewer) or `fleet:{fleetId}:full` (Operator, Admin). Admin joins all fleets.
+- Server → client: `VehicleUpdated(dto)` (summary or full DTO, matching the group) and `ConnectivityChanged({vehicleId, connectivity, lastSeenAt})`.
+- Set `CloseOnAuthenticationExpiration = true` so connections close when the access token expires; the client reconnects with a fresh token.
+- Known limitation (document, don't solve): a fleet-assignment change applies to an open connection on its next reconnect.
+
+## Simulator
+
+- .NET console app, configured by env vars: broker host, credentials, vehicle codes, interval (default 1 s), random seed (for reproducible demos).
+- One MQTT client **per drone**, each with its own Last Will.
+- Each drone flies a loop of waypoints around its fleet's city (Istanbul ~41.01, 28.98; Ankara ~39.93, 32.86).
+- Behaviour: battery drains while `Active`; below 20 % → `Charging` until 100 % → `Idle` briefly → `Active`. Occasional `Fault` for ~30 s.
+- Every few minutes one drone **drops its connection abruptly** for ~90 s (disconnect with reason "with Will Message" so the broker publishes the Last Will). Occasionally one drone **stays connected but goes silent** for ~90 s (caught by the offline monitor).
+- `seq` increases monotonically per drone.
+
+## Seed data (Development only, documented in README)
+
+- Fleets: `Istanbul`, `Ankara`. Vehicles: `DRN-IST-01..03`, `DRN-ANK-01..03`.
+- Users (password `Demo123!`): `admin@demo.local` (Admin), `operator.ist@demo.local` (Operator, Istanbul), `viewer.ank@demo.local` (Viewer, Ankara), `operator.all@demo.local` (Operator, both fleets).
+
+## Mobile app
+
+- Login screen: **server URL** field (remembered in AsyncStorage), email, password. No backend address built into the APK.
+- Tabs: **Map** (markers coloured by status, grey when offline, tap → detail), **Vehicles** (list, filter by status/connectivity, relative "last seen"), **Profile** (user, role, fleets, logout).
+- Vehicle detail: summary fields for everyone. Operator/Admin also see full telemetry, the track as a polyline on a small map, and the event list. Hide what the role cannot see, but **the backend is the source of truth**.
+- Connection banner: `Live` / `Reconnecting…` / `Offline – data from 2 min ago`.
+- Data flow: on start and **on every SignalR (re)connect**, fetch the REST snapshot, then apply SignalR deltas. Apply a delta only if its `lastTelemetryAt` is not older than the stored one. Keep this merge logic in a pure function so it is unit-tested.
+- Auth: access token in memory, refresh token in keychain. One HTTP wrapper that refreshes once on 401, with **concurrent refreshes de-duplicated**. SignalR `accessTokenFactory` uses the same source.
+- State: `zustand`. Navigation: React Navigation. Keep the dependency list short.
+- Android: allow cleartext HTTP via `network_security_config` (local demo only; documented). Show OpenStreetMap attribution on maps.
+- APK: `cd mobile/android && ./gradlew assembleRelease` signed with the debug keystore for the demo; document where the APK ends up.
+
+## Tests
+
+**Backend** (xUnit, `WebApplicationFactory`, **Testcontainers** PostgreSQL; tests generate JWTs directly):
+
+- Auth: login success/failure; refresh rotation; reusing a revoked refresh token revokes all tokens.
+- Access: Ankara viewer cannot see an Istanbul vehicle (404) and lists only Ankara; viewer gets 403 on track/events; viewer DTO has no full-telemetry fields; admin sees everything.
+- **SignalR: an Ankara viewer's connection receives no Istanbul updates and only summary payloads.**
+- Ingest: out-of-order message does not overwrite the latest state but is stored in history; duplicate `seq` ignored; invalid payload rejected; unknown vehicle ignored; status change writes an event. Test the ingest handler directly, not through a real broker.
+- Offline monitor: silent vehicle becomes `Offline` with an event; next message brings it back `Online`.
+
+**Mobile** (Jest): snapshot + delta merge (ordering, unknown vehicle, connectivity change); token refresh de-duplication.
+
+Command: `dotnet test backend/` and `cd mobile && npm test`.
+
+## Phases
+
+Stop after each one (see top of file).
+
+0. **Scaffold.** Repo layout, solution, API with `/health`, test project, simulator project, `docker-compose.yml` with postgres (healthcheck) + mosquitto + api, `.env.example`, README skeleton. Acceptance: `docker compose up` → `/health` returns 200.
+1. **Persistence and auth.** Entities, first migration, seed, Identity + JWT login/refresh/logout/me, rate limiting, auth tests.
+2. **Access and REST.** Access module, vehicles/fleets/track/events/admin endpoints with role-shaped DTOs, access tests.
+3. **Ingest and simulator.** MQTTnet subscriber, ingest rules above, simulator, compose service for it, ingest tests. Acceptance: with compose up, `vehicle_states` changes every second.
+4. **Realtime.** SignalR hub, groups, broadcaster, offline monitor, Last Will handling, realtime and offline tests.
+5. **Mobile.** Login, map, list, detail, live updates, reconnect and resync, banner, Jest tests, APK build.
+6. **Finish.** Complete README (prerequisites: Docker, .NET 10 SDK, Node LTS, JDK 17, Android SDK; how to find the laptop's LAN IP; seed users; how to run tests; how to build/install the APK; troubleshooting), verify from a clean clone, list screenshots/video to record.
