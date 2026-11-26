@@ -22,3 +22,19 @@ export const text = {
   body: { fontSize: 16, color: colors.text },
   small: { fontSize: 13, color: colors.textMuted },
 };
+
+// Marker and badge colour per operational status; grey whenever the vehicle is offline or has no data.
+export const statusColors = {
+  Active: '#2E7D32',
+  Idle: '#1F6FEB',
+  Charging: '#F59E0B',
+  Fault: '#C62828',
+  Maintenance: '#7B3FA0',
+  offline: '#9AA4AE',
+} as const;
+
+export const bannerColors = {
+  live: { background: '#E6F4EA', text: '#1E6B34' },
+  reconnecting: { background: '#FFF4E0', text: '#8A5A00' },
+  offline: { background: '#FDECEC', text: '#C62828' },
+} as const;

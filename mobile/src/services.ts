@@ -1,6 +1,11 @@
 // Wiring of the app's singletons: the real Keychain, AsyncStorage and fetch.
 // Everything below is a plain module with injected dependencies, so it can be unit-tested without these.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  HttpTransportType,
+  HubConnectionBuilder,
+  LogLevel,
+} from '@microsoft/signalr';
 import * as Keychain from 'react-native-keychain';
 import { createApiClient } from './api/apiClient';
 import { createAuthSession, TokenStorage } from './auth/authSession';
@@ -53,3 +58,17 @@ export const api = createApiClient({
   getBaseUrl: serverUrl.get,
   fetchFn,
 });
+
+// A new SignalR connection to the vehicle hub. The access token comes from the same session as the
+// HTTP client (proactive refresh, one shared in-flight refresh); SignalR puts it in the access_token
+// query string. Logging is off: the client's messages can contain that URL, and the connection state
+// is shown to the user by the banner anyway.
+export function createHubConnection() {
+  return new HubConnectionBuilder()
+    .withUrl(`${serverUrl.get()}/hubs/vehicles`, {
+      accessTokenFactory: () => session.getAccessToken(),
+      transport: HttpTransportType.WebSockets,
+    })
+    .configureLogging(LogLevel.None)
+    .build();
+}

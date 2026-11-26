@@ -1,20 +1,50 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useLiveVehicles } from './src/realtime/useLiveVehicles';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { StartupScreen } from './src/screens/StartupScreen';
+import { VehiclesScreen } from './src/screens/VehiclesScreen';
 import { useAuthStore } from './src/state/authStore';
 import { colors } from './src/ui/theme';
 
 export type RootStackParamList = {
   Login: undefined;
+  Main: undefined;
+};
+
+export type TabParamList = {
+  Vehicles: undefined;
   Profile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<TabParamList>();
+
+// No icon library: text-only tabs.
+const tabOptions = {
+  tabBarIcon: () => null,
+  tabBarIconStyle: { display: 'none' as const },
+  tabBarLabelStyle: { fontSize: 15, fontWeight: '600' as const },
+  tabBarActiveTintColor: colors.primary,
+  sceneStyle: { backgroundColor: colors.background },
+};
+
+// Everything after sign-in. Mounted only while signed in, so the live connection lives exactly as
+// long as the session (and the vehicles are cleared on sign-out).
+function MainTabs() {
+  useLiveVehicles();
+  return (
+    <Tab.Navigator screenOptions={tabOptions}>
+      <Tab.Screen name="Vehicles" component={VehiclesScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
+}
 
 export default function App() {
   const status = useAuthStore(s => s.status);
@@ -40,9 +70,9 @@ export default function App() {
           >
             {status === 'signedIn' ? (
               <Stack.Screen
-                name="Profile"
-                component={ProfileScreen}
-                options={{ title: 'FleetMonitor' }}
+                name="Main"
+                component={MainTabs}
+                options={{ headerShown: false }}
               />
             ) : (
               <Stack.Screen
