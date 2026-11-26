@@ -29,6 +29,10 @@ public sealed class IngestHandler(
     IOptions<MqttOptions> options,
     ILogger<IngestHandler> logger)
 {
+    // vehicles/{code}/... -> code (or null). Only used for the log scope; HandleAsync validates the topic.
+    public static string? VehicleCodeOf(string topic) =>
+        topic.Split('/') is ["vehicles", { Length: > 0 } code, ..] ? code : null;
+
     public async Task<IngestResult> HandleAsync(string topic, ReadOnlyMemory<byte> payload, DateTime receivedAt, CancellationToken ct)
     {
         // vehicles/{code}/telemetry | vehicles/{code}/connection

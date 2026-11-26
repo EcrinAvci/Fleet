@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace FleetMonitor.Api.Infrastructure.Http;
 
 // Adds X-Trace-Id to every response so a client (or a bug report) can point at the matching server
-// log lines: it is the same TraceId the logger writes in its scope (see Logging:Console in appsettings).
+// log lines: it is the same TraceId the logger writes in its scope (see the console logging setup in Program.cs).
 // Error bodies deliberately carry no trace id (identical 404s), so this header is the correlation handle.
 public static class TraceIdHeader
 {

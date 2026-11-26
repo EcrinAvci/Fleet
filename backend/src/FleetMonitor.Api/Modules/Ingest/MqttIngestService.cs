@@ -137,6 +137,7 @@ public sealed class MqttIngestService(
 
         if (!writer.TryWrite(message))
         {
+            using var logScope = BeginVehicleScope(message.Topic);
             // Should not happen while ReceiveMaximum <= ChannelCapacity. Ack anyway: an unacked message
             // would hold one of the broker's in-flight slots until the next reconnect.
             logger.LogError("Ingest queue full ({Capacity}); dropping message on {Topic}", _options.ChannelCapacity, message.Topic);
@@ -167,6 +168,9 @@ public sealed class MqttIngestService(
     // the broker keeps the backlog instead of us dropping it.
     private async Task<bool> ProcessWithRetryAsync(Incoming message, CancellationToken ct)
     {
+        // Every log line written while this message is processed (here, in IngestHandler, by EF Core)
+        // carries VehicleCode, so one drone's history can be filtered in the JSON logs.
+        using var logScope = BeginVehicleScope(message.Topic);
         var delay = TimeSpan.FromSeconds(1);
         while (true)
         {
@@ -204,6 +208,9 @@ public sealed class MqttIngestService(
             logger.LogDebug("Could not acknowledge message on {Topic}: {Error}", message.Topic, ex.Message);
         }
     }
+
+    private IDisposable? BeginVehicleScope(string topic) =>
+        logger.BeginScope("Vehicle {VehicleCode}", IngestHandler.VehicleCodeOf(topic));
 
     private static bool IsTransient(Exception ex) => ex switch
     {

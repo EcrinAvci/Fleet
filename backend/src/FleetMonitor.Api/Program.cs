@@ -11,6 +11,29 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Console logs. Outside Development: one JSON object per line (built-in JSON formatter), with scopes,
+// so log tooling can filter on TraceId (every HTTP request) and VehicleCode (every MQTT message, see
+// MqttIngestService). Development keeps the readable text format. Set here rather than in appsettings
+// so the choice cannot drift between environments.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Logging.AddSimpleConsole(o =>
+    {
+        o.IncludeScopes = true;
+        o.TimestampFormat = "HH:mm:ss ";
+        o.UseUtcTimestamp = true;
+    });
+}
+else
+{
+    builder.Logging.AddJsonConsole(o =>
+    {
+        o.IncludeScopes = true;
+        o.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
+        o.UseUtcTimestamp = true;
+    });
+}
+
 // The connection string is read when the DbContext is resolved (not here at startup)
 // so tests can override it through configuration.
 builder.Services.AddDbContext<AppDbContext>((services, options) =>

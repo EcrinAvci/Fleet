@@ -26,6 +26,10 @@ public sealed record SimulatorOptions(
         SilenceEvery: TimeSpan.FromSeconds(int.Parse(Env("SIM_SILENCE_EVERY_SECONDS", "300"))),
         OutageLength: TimeSpan.FromSeconds(int.Parse(Env("SIM_OUTAGE_SECONDS", "90"))));
 
+    // The generated record ToString() would print Password.
+    public override string ToString() =>
+        $"SimulatorOptions {{ Host = {Host}, Port = {Port}, Username = {Username}, Password = ***, Vehicles = {VehicleCodes.Count} }}";
+
     private static string Env(string name, string fallback) =>
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : fallback;
 
