@@ -247,8 +247,6 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
   milliseconds. A grace period for the previous token would close it but weaken theft detection; we chose strict.
 - **The track on the detail screen is a snapshot.** It is loaded when the screen opens (and with "Refresh history");
   the vehicle's current position on it is live, the line does not grow by itself.
-- **A vehicle registered while the app is open appears on the next reconnect** (pushes for unknown vehicles are
-  ignored; the snapshot brings them). Bringing the app to the foreground again is enough.
 - **A role change keeps the old payload shape until the vehicle's next update** (the merge rule only accepts a
   higher `version`). In practice the next telemetry, about a second later, fixes it.
 

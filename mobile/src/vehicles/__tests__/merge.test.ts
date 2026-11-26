@@ -88,9 +88,12 @@ describe('applyVehicleUpdated', () => {
     expect(applyVehicleUpdated(current, vehicle('a', 5))).toBe(current);
   });
 
-  it('ignores unknown vehicles (the next snapshot brings them)', () => {
+  it('adds an unknown vehicle (the server only sends what the user may see)', () => {
     const current = map(vehicle('a', 1));
-    expect(applyVehicleUpdated(current, vehicle('zzz', 9))).toBe(current);
+    const added = vehicle('new', 1, { code: 'DRN-NEW' });
+    const next = applyVehicleUpdated(current, added);
+    expect(next.new).toBe(added);
+    expect(next.a).toBe(current.a);
   });
 });
 

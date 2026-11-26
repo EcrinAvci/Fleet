@@ -26,18 +26,20 @@ export function applySnapshot(
   return next;
 }
 
-// Unknown vehicles are ignored: the next snapshot brings them (with their fleet name and full state).
+// An unknown vehicle is added: the server only sends vehicles the user may see, and the DTO is
+// complete (e.g. a vehicle registered while the app is open).
 export function applyVehicleUpdated(
   current: VehicleMap,
   vehicle: Vehicle,
 ): VehicleMap {
-  const stored = current[vehicle.id];
-  if (stored === undefined || !isNewer(stored, vehicle.version)) {
+  if (!isNewer(current[vehicle.id], vehicle.version)) {
     return current;
   }
   return { ...current, [vehicle.id]: vehicle };
 }
 
+// Unknown vehicles are ignored here: a ConnectivityChanged is not a complete vehicle (no name, fleet
+// or position); the next VehicleUpdated or snapshot brings it.
 // Changes only connectivity, lastSeenAt and version; the rest of the stored state stays.
 export function applyConnectivityChanged(
   current: VehicleMap,
