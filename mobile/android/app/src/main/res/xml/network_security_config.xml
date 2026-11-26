@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LOCAL DEMO ONLY. The app talks to a FleetMonitor API on the local network whose address the user
+  types in (e.g. http://192.168.1.20:8080), so plain HTTP is allowed for every host. Tokens and data
+  then travel unencrypted over the LAN. A real deployment would use HTTPS and remove this file.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

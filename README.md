@@ -195,7 +195,43 @@ only, REST needs the `Authorization` header.
 
 ## Mobile app
 
-_TODO (Phase 5)_
+Bare React Native 0.87 (TypeScript, New Architecture), Android only. Code in [`mobile/`](mobile/).
+
+**Status: 5a** — login (server URL, email, password), session handling with refresh-token rotation, profile screen.
+Vehicles, map and live updates follow in 5b/5c.
+
+### Connect the phone to the API
+
+The phone must reach the laptop that runs `docker compose`:
+
+1. Phone and laptop on the same Wi-Fi.
+2. Find the laptop's LAN IP: macOS `ipconfig getifaddr en0`, Linux `hostname -I`, Windows `ipconfig` (IPv4 address).
+3. Check from the phone's browser: `http://<LAN-IP>:8080/api/health` should show `Healthy`.
+   If not, allow incoming connections for Docker in the laptop's firewall.
+4. In the app, enter `<LAN-IP>:8080` as the server (it is remembered).
+
+The app uses plain HTTP on the LAN (`network_security_config.xml` allows cleartext for any host). This is for the local
+demo only: tokens travel unencrypted over the Wi-Fi.
+
+### Run
+
+Prerequisites: Node 22 LTS, JDK 17, Android SDK (`ANDROID_HOME` set; Gradle downloads missing platforms/NDK).
+
+```sh
+cd mobile
+npm install
+npm test
+
+# Standalone APK (JavaScript bundled, signed with the debug keystore; installs on any phone):
+cd android && ./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+
+# Or development mode with live reload (phone connected via USB, USB debugging on):
+npm start            # terminal 1: Metro
+npm run android      # terminal 2
+```
+
+Only `arm64-v8a` is built (every current phone). For an x86_64 emulator add `-PreactNativeArchitectures=x86_64`.
 
 ## Troubleshooting
 
