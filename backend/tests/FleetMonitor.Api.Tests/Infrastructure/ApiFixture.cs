@@ -78,7 +78,10 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     // A test-only vehicle (code TST-...) so tests can add telemetry/events without touching seed drones.
-    public async Task<Guid> CreateVehicleAsync(string fleetName, Action<VehicleState>? configureState = null)
+    public async Task<Guid> CreateVehicleAsync(string fleetName, Action<VehicleState>? configureState = null) =>
+        (await CreateTestVehicleAsync(fleetName, configureState)).Id;
+
+    public async Task<(Guid Id, string Code)> CreateTestVehicleAsync(string fleetName, Action<VehicleState>? configureState = null)
     {
         await using var scope = CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -96,7 +99,7 @@ public sealed class ApiFixture : IAsyncLifetime
         };
         db.Vehicles.Add(vehicle);
         await db.SaveChangesAsync();
-        return vehicle.Id;
+        return (vehicle.Id, vehicle.Code);
     }
 
     public async Task AddTelemetryAsync(Guid vehicleId, IEnumerable<DateTime> recordedAt)

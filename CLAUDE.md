@@ -122,6 +122,15 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 3. **After commit**, hand the change to the Realtime module for broadcast.
 4. Connection topic `offline` → mark `Offline` immediately, write `WentOffline`, broadcast.
 
+### Ingest pipeline rules (Phase 3)
+
+- **`seq` must never repeat across simulator restarts**, or every message after a restart hits the unique (`vehicle_id`, `seq`) index and is silently dropped as a duplicate. The simulator initialises each drone's `seq` to the **Unix time in milliseconds** at startup (`bigint`) and increments by 1 per message (safe while a drone sends fewer than 1,000 messages/s). Real-device equivalent: a persisted **boot counter** plus a per-boot sequence (`seq = bootCounter << 32 | counter`), so a reboot never reuses a number. Ordering of the latest state uses `ts`, never `seq`.
+- **Manual acknowledgement**: `AutoAcknowledge = false`; the PUBACK is sent only **after the database transaction commits**. Together with `seq` de-duplication this gives at-least-once end to end. Messages that are invalid, for unknown vehicles or duplicates are acked (they will never succeed). Transient database errors are retried with backoff and **not** acked until they succeed; non-transient errors are logged, acked and dropped.
+- **Own reconnect loop** with exponential backoff (no managed client in MQTTnet 5); **resubscribe after every reconnect**. `/api/health` reports the MQTT connection: `Degraded` (HTTP 200) while disconnected.
+- **In-order processing**: the MQTT handler only writes to a **bounded `Channel` with a single consumer**; it never blocks the MQTT client. If the channel is full, log and drop (and ack, so the broker's in-flight slot is released). The channel can only fill if the broker sends more unacked messages than the client's MQTT 5 **Receive Maximum**, which is set to at most the channel capacity, so in practice the broker keeps the backlog in the persistent session instead.
+- **`IVehicleChangePublisher`** (Realtime module) is called after commit; Phase 3 ships a no-op implementation, Phase 4 implements it with SignalR.
+- Broker: `max_queued_messages` raised so a backend outage of several minutes is covered (Mosquitto's default of 1,000 is about 3 min at 6 msg/s).
+
 ## REST API (`/api`)
 
 | Method | Path | Who | Notes |
@@ -156,7 +165,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Each drone flies a loop of waypoints around its fleet's city (Istanbul ~41.01, 28.98; Ankara ~39.93, 32.86).
 - Behaviour: battery drains while `Active`; below 20 % → `Charging` until 100 % → `Idle` briefly → `Active`. Occasional `Fault` for ~30 s.
 - Every few minutes one drone **drops its connection abruptly** for ~90 s (disconnect with reason "with Will Message" so the broker publishes the Last Will). Occasionally one drone **stays connected but goes silent** for ~90 s (caught by the offline monitor).
-- `seq` increases monotonically per drone.
+- `seq` increases monotonically per drone and starts at Unix time in ms (see Ingest pipeline rules), so it never repeats across restarts.
 
 ## Seed data (demo only, documented in README)
 

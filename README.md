@@ -4,16 +4,16 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
-> Status: Phase 2 (access and REST). Sections marked _TODO_ are filled in by later phases.
+> Status: Phase 3 (ingest and simulator). Sections marked _TODO_ are filled in by later phases.
 
 ## Architecture (short)
 
 - **Backend**: ASP.NET Core (.NET 10) modular monolith, PostgreSQL via EF Core (migrations applied at startup).
 - **Auth**: ASP.NET Core Identity (password hashing, lockout) + own JWT access tokens (15 min) and rotating refresh tokens (7 days, stored hashed).
-- **Vehicles → backend**: MQTT (Eclipse Mosquitto), backend subscribes with MQTTnet. _TODO (Phase 3)_
+- **Vehicles → backend**: MQTT 5 (Eclipse Mosquitto), QoS 1. The API subscribes with MQTTnet using a persistent session and acknowledges each message only after it is committed to PostgreSQL (at-least-once, duplicates removed by `seq`).
 - **Backend → app**: SignalR. _TODO (Phase 4)_
 - **Mobile**: bare React Native (TypeScript), Android APK. _TODO (Phase 5)_
-- **Simulator**: .NET console app that plays the role of the drones. _TODO (Phase 3)_
+- **Simulator**: .NET console app that plays the role of the drones (one MQTT client and Last Will per drone).
 
 ## Prerequisites
 
@@ -41,6 +41,12 @@ cp .env.example .env    # placeholder values work for a local demo; change the p
 | `POSTGRES_HOST_PORT`, `MQTT_HOST_PORT` | Host ports for Postgres / Mosquitto (bound to `127.0.0.1` only) |
 | `Jwt__SigningKey` | HMAC-SHA256 key for access tokens, at least 32 characters (`openssl rand -base64 48`). The API refuses to start without it |
 | `Seed__Enabled` | **Demo only.** `true` creates the demo fleets, drones and users on startup if they are missing (idempotent; never overwrites). Default `false` |
+| `SIM_INTERVAL_MS` | Telemetry interval per drone (default `1000`) |
+| `SIM_RANDOM_SEED` | Seed for routes and outages, for reproducible demos (default `42`) |
+| `SIM_DROP_EVERY_SECONDS`, `SIM_SILENCE_EVERY_SECONDS`, `SIM_OUTAGE_SECONDS` | Every *drop* seconds one drone loses its connection (the broker publishes its Last Will); every *silence* seconds one drone stays connected but sends nothing; each outage lasts *outage* seconds. `0` disables that kind of outage |
+
+The API's broker settings (`Mqtt__Host`, `Mqtt__Username`, `Mqtt__Password`) are set by `docker-compose.yml` from the
+variables above.
 
 Other settings have defaults in `backend/src/FleetMonitor.Api/appsettings.json` and can be overridden the same way
 (`Jwt__AccessTokenMinutes`, `Jwt__RefreshTokenDays`, `LoginRateLimit__PermitLimit`, `LoginRateLimit__WindowSeconds`).
@@ -52,7 +58,34 @@ docker compose up --build
 curl http://localhost:8080/api/health     # -> 200 "Healthy" (503 if the database is unreachable)
 ```
 
+This starts PostgreSQL, Mosquitto, the API and the simulator. Within a few seconds the six demo drones send
+telemetry once per second; `vehicle_states` changes every second:
+
+```sh
+docker compose exec postgres psql -U fleetmonitor -d fleetmonitor \
+  -c "select v.code, s.status, s.connectivity, s.battery_pct, s.last_telemetry_at from vehicle_states s join vehicles v on v.id = s.vehicle_id order by 1"
+```
+
+`/api/health` reports `Degraded` (still HTTP 200) while the API is not connected to the broker, and `Unhealthy` (503)
+when the database is unreachable. The OpenAPI document is at `http://localhost:8080/openapi/v1.json`.
+
 Data is kept in the `postgres-data` volume, so it survives restarts. `docker compose down -v` wipes it.
+
+### What happens when things fail
+
+| Situation | Behaviour |
+| --- | --- |
+| API stopped or restarting | The broker keeps the API's persistent session and queues the telemetry (up to 20,000 messages, about 55 min at 6 msg/s). On restart the backlog is applied in order; nothing is lost and the latest state never goes backwards. |
+| API crashes after storing a message but before acknowledging it | The broker redelivers it; the unique (`vehicle_id`, `seq`) index makes the second copy a no-op. |
+| Database briefly unreachable | The message is retried with backoff and not acknowledged; the broker holds the rest. |
+| Broker unreachable | The API reconnects with exponential backoff (up to 30 s) and resubscribes; health is `Degraded` meanwhile. |
+| Drone disconnects abruptly | The broker publishes its Last Will; the vehicle is marked `Offline` immediately with a `WentOffline` event. |
+| Message out of order (older `ts`) | Stored in history only; the latest state is not overwritten. |
+| Invalid payload or unknown vehicle code | Logged and dropped (acknowledged, since a retry would never succeed). |
+
+`seq` must never repeat for a vehicle. The simulator starts each drone's `seq` at the current Unix time in
+milliseconds, so a restarted simulator continues above the stored values. A real device would persist a boot counter
+and send `seq = bootCounter << 32 | messageCounter`.
 
 ## Tests
 
@@ -145,4 +178,10 @@ _TODO (Phase 5)_
 - **`required variable ... is missing a value`**: `.env` is missing or incomplete. Run `cp .env.example .env`.
 - **`Failed executing DbCommand ... FROM "__EFMigrationsHistory"` on the very first start**: harmless. EF checks the
   migrations history table before it exists, then creates it and applies the migrations.
+- **`Storing keys in a directory '/home/app/.aspnet/DataProtection-Keys' ...` warning**: harmless here; the API does
+  not use cookies or other data-protection features.
+- **`/api/health` says `Degraded`**: the API is not connected to Mosquitto. Check `docker compose logs mosquitto api`
+  and that `MQTT_BACKEND_USERNAME` / `MQTT_BACKEND_PASSWORD` match in `.env`.
+- **No telemetry arrives**: `docker compose logs simulator` should show six "connected" lines; `docker compose logs api`
+  shows `Rejected message ...` with the reason for any message that fails validation.
 - **API exits at startup with `JwtOptions` validation errors**: `Jwt__SigningKey` is missing or shorter than 32 characters.

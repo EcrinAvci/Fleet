@@ -4,6 +4,7 @@ using FleetMonitor.Api.Infrastructure.Persistence;
 using FleetMonitor.Api.Modules.Access;
 using FleetMonitor.Api.Modules.Admin;
 using FleetMonitor.Api.Modules.Auth;
+using FleetMonitor.Api.Modules.Ingest;
 using FleetMonitor.Api.Modules.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,6 +41,7 @@ builder.Services.AddHealthChecks()
 // Modules
 builder.Services.AddAccessModule();
 builder.Services.AddAuthModule();
+builder.Services.AddIngestModule();
 
 var app = builder.Build();
 
@@ -50,7 +52,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-// Healthy -> 200, Unhealthy -> 503.
+// Healthy / Degraded (MQTT disconnected) -> 200, Unhealthy (database unreachable) -> 503.
 app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json: describes the API surface only, no data
 app.MapAuthEndpoints();

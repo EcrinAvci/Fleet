@@ -48,8 +48,28 @@ services:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       Jwt__SigningKey: ${Jwt__SigningKey:?set in .env}
       Seed__Enabled: ${Seed__Enabled:-false}
+      Mqtt__Host: mosquitto
+      Mqtt__Username: ${MQTT_BACKEND_USERNAME}
+      Mqtt__Password: ${MQTT_BACKEND_PASSWORD}
     ports:
       - "${API_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: ./simulator/FleetMonitor.Simulator
+    depends_on:
+      mosquitto:
+        condition: service_started
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_USERNAME: ${MQTT_SIMULATOR_USERNAME}
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD}
+      SIM_INTERVAL_MS: ${SIM_INTERVAL_MS:-1000}
+      SIM_RANDOM_SEED: ${SIM_RANDOM_SEED:-42}
+      SIM_DROP_EVERY_SECONDS: ${SIM_DROP_EVERY_SECONDS:-180}
+      SIM_SILENCE_EVERY_SECONDS: ${SIM_SILENCE_EVERY_SECONDS:-300}
+      SIM_OUTAGE_SECONDS: ${SIM_OUTAGE_SECONDS:-90}
     restart: unless-stopped
 
 volumes:
