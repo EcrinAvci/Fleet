@@ -156,8 +156,19 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - On connect, the server resolves the user's role and fleets via the **Access module** and adds the connection to `fleet:{fleetId}:summary` (Viewer) or `fleet:{fleetId}:full` (Operator, Admin). Admin joins all fleets.
 - Server → client: `VehicleUpdated(dto)` (summary or full DTO, matching the group) and `ConnectivityChanged({vehicleId, connectivity, lastSeenAt})`.
 - **One shape for REST and realtime**: `VehicleUpdated` sends exactly the Phase 2 types `VehicleSummaryDto` (to `:summary` groups) and `VehicleFullDto` (to `:full` groups), built with the same `VehicleRow.ToSummary()` / `ToFull()` (`Modules/Vehicles/VehicleDtos.cs`). No separate realtime DTOs; the SignalR test asserts the Viewer payload has no full-telemetry keys, like the REST tests.
-- Set `CloseOnAuthenticationExpiration = true` so connections close when the access token expires; the client reconnects with a fresh token.
-- Known limitation (document, don't solve): a fleet-assignment change applies to an open connection on its next reconnect.
+- Set `CloseOnAuthenticationExpiration = true` so connections close when the access token expires; the client reconnects with a fresh token. Covered by a test.
+- `access_token` from the query string is accepted **only** for `/hubs/*` (REST requires the header). Query strings are not logged (`Microsoft.AspNetCore` log level `Warning`), so tokens do not end up in logs.
+- **Fleet changes apply to open connections immediately** (no longer a known limitation): the hub tracks open connections per user; when `PUT /admin/users/{id}/fleets` changes a user's assignments, those connections are aborted server-side (`Context.Abort()`), and the client reconnects and is put in its new groups. Test: after a fleet is removed the connection is closed, and the reconnected connection receives nothing from that fleet.
+- The hub has **no client-callable methods**: clients cannot join groups themselves.
+
+### Broadcasting (Phase 4)
+
+- `IVehicleChangePublisher` is implemented with `IHubContext<VehicleHub>`. **Publishing must never slow the ingest consumer noticeably**: `Publish*` only enqueues to a bounded in-memory queue (non-blocking; if full, log and drop); a single background sender loads the row (`SelectRows()`), builds both DTOs and sends them to the fleet's `:summary` and `:full` groups. Failures are logged, **never retried** (clients resync from REST on their next reconnect).
+- `ConnectivityChanged` goes to both groups of the fleet.
+
+### Offline monitor (Phase 4)
+
+- `BackgroundService` driven by `TimeProvider` (`FakeTimeProvider` in tests): every `Realtime:OfflineCheckIntervalSeconds` (10) it marks `Online` vehicles whose `last_seen_at` is older than `Realtime:OfflineAfterSeconds` (60) as `Offline`, writes `WentOffline` (server time), and publishes `ConnectivityChanged` after commit. Rows are locked (`FOR UPDATE`) so it cannot race with ingest; the next telemetry brings the vehicle back `Online` with `CameOnline`.
 
 ## Simulator
 
@@ -185,6 +196,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Connection banner: `Live` / `Reconnecting…` / `Offline – data from 2 min ago`.
 - Data flow: on start and **on every SignalR (re)connect**, fetch the REST snapshot, then apply SignalR deltas. Apply a delta only if its `lastTelemetryAt` is not older than the stored one. Keep this merge logic in a pure function so it is unit-tested.
 - **No data yet**: until a vehicle sends its first telemetry, `status`, position (`lat`/`lon`), battery and `lastTelemetryAt` are `null` (connectivity is `Offline`). The app must handle this everywhere (no marker on the map, "No data yet" in list and detail), never crash or show 0 / (0, 0).
+- SignalR handlers (`connection.on(...)`) must **not return a value** (use a block body): the JS client treats a returned value as a client result and logs an error. Messages: `Subscribed({fleets, shape})` once after the server joined the groups, then `VehicleUpdated` / `ConnectivityChanged`.
 - Auth: access token in memory, refresh token in keychain. One HTTP wrapper that refreshes once on 401, with **concurrent refreshes de-duplicated**. SignalR `accessTokenFactory` uses the same source.
 - **The de-duplication is critical, not an optimisation**: the backend treats a second use of the same refresh token as theft and revokes **all** of the user's tokens. Two parallel 401s that each call `/auth/refresh` with the same token would log the user out everywhere. All callers (HTTP wrapper and SignalR) must await one shared in-flight refresh promise. Covered by a Jest test.
 - State: `zustand`. Navigation: React Navigation. Keep the dependency list short.

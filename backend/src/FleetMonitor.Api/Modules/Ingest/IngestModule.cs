@@ -1,4 +1,3 @@
-using FleetMonitor.Api.Modules.Realtime;
 using Microsoft.Extensions.Options;
 
 namespace FleetMonitor.Api.Modules.Ingest;
@@ -16,9 +15,6 @@ public static class IngestModule
         services.AddSingleton<MqttConnectionState>();
         services.AddScoped<IngestHandler>();
         services.AddHostedService<MqttIngestService>();
-
-        // Phase 4 replaces this with the SignalR broadcaster.
-        services.AddSingleton<IVehicleChangePublisher, NoOpVehicleChangePublisher>();
 
         services.AddHealthChecks().AddCheck<MqttHealthCheck>("mqtt");
         return services;

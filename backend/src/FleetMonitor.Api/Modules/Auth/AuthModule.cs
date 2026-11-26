@@ -53,6 +53,19 @@ public static class AuthModule
                     ClockSkew = TimeSpan.FromSeconds(30), // default is 5 min, too generous for 15-min tokens
                     NameClaimType = "sub",
                 };
+
+                // Browsers and SignalR's WebSocket transport cannot send an Authorization header, so the
+                // hub accepts the token from the access_token query string. Only for /hubs: REST requires the header.
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var token = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                            context.Token = token;
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         // Every endpoint requires an authenticated user unless it says AllowAnonymous.

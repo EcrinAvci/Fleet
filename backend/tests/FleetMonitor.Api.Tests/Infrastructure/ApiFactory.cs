@@ -23,6 +23,7 @@ public sealed class ApiFactory(
         builder.UseSetting("Seed:Enabled", "true");
         builder.UseSetting("LoginRateLimit:PermitLimit", "10000");
         builder.UseSetting("Mqtt:Enabled", "false"); // ingest tests call IngestHandler directly
+        builder.UseSetting("Realtime:OfflineMonitorEnabled", "false"); // would flip other tests' vehicles to Offline
 
         foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);

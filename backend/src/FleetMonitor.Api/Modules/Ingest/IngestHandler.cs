@@ -122,9 +122,9 @@ public sealed class IngestHandler(
         // 4. Events. Connectivity is a server fact (server time); a status change is a vehicle fact
         //    (vehicle time), so status changes replayed after a backend outage keep their real times.
         if (cameOnline)
-            db.VehicleEvents.Add(NewEvent(vehicleId, VehicleEventType.CameOnline, nameof(Connectivity.Offline), nameof(Connectivity.Online), occurredAt: receivedAt, receivedAt));
+            db.VehicleEvents.Add(VehicleEvent.CameOnline(vehicleId, receivedAt));
         if (isNewer && before.Status != t.Status)
-            db.VehicleEvents.Add(NewEvent(vehicleId, VehicleEventType.StatusChanged, before.Status?.ToString(), t.Status.ToString(), occurredAt: t.Ts, receivedAt));
+            db.VehicleEvents.Add(VehicleEvent.Create(vehicleId, VehicleEventType.StatusChanged, before.Status?.ToString(), t.Status.ToString(), occurredAt: t.Ts, receivedAt));
         await db.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
@@ -168,7 +168,7 @@ public sealed class IngestHandler(
             return new IngestResult(IngestOutcome.Ignored, "already offline");
         }
 
-        db.VehicleEvents.Add(NewEvent(vehicleId, VehicleEventType.WentOffline, nameof(Connectivity.Online), nameof(Connectivity.Offline), occurredAt: receivedAt, receivedAt));
+        db.VehicleEvents.Add(VehicleEvent.WentOffline(vehicleId, receivedAt));
         await db.SaveChangesAsync(ct);
         var lastSeenAt = await db.VehicleStates.Where(s => s.VehicleId == vehicleId).Select(s => s.LastSeenAt).SingleAsync(ct);
         await transaction.CommitAsync(ct);
@@ -196,7 +196,4 @@ public sealed class IngestHandler(
         logger.LogWarning("Rejected message on {Topic}: {Reason}", topic, reason);
         return new IngestResult(IngestOutcome.Rejected, reason);
     }
-
-    public static VehicleEvent NewEvent(Guid vehicleId, VehicleEventType type, string? from, string? to, DateTime occurredAt, DateTime receivedAt) =>
-        new() { VehicleId = vehicleId, Type = type, FromValue = from, ToValue = to, OccurredAt = occurredAt, ReceivedAt = receivedAt };
 }

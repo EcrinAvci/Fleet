@@ -5,6 +5,7 @@ using FleetMonitor.Api.Modules.Access;
 using FleetMonitor.Api.Modules.Admin;
 using FleetMonitor.Api.Modules.Auth;
 using FleetMonitor.Api.Modules.Ingest;
+using FleetMonitor.Api.Modules.Realtime;
 using FleetMonitor.Api.Modules.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddAccessModule();
 builder.Services.AddAuthModule();
 builder.Services.AddIngestModule();
+builder.Services.AddRealtimeModule();
 
 var app = builder.Build();
 
@@ -58,6 +60,7 @@ app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json: describes the API surfac
 app.MapAuthEndpoints();
 app.MapVehiclesEndpoints();
 app.MapAdminEndpoints();
+app.MapRealtimeEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

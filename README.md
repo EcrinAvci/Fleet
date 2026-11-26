@@ -4,14 +4,14 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
-> Status: Phase 3 (ingest and simulator). Sections marked _TODO_ are filled in by later phases.
+> Status: Phase 4 (realtime). Sections marked _TODO_ are filled in by later phases.
 
 ## Architecture (short)
 
 - **Backend**: ASP.NET Core (.NET 10) modular monolith, PostgreSQL via EF Core (migrations applied at startup).
 - **Auth**: ASP.NET Core Identity (password hashing, lockout) + own JWT access tokens (15 min) and rotating refresh tokens (7 days, stored hashed).
 - **Vehicles → backend**: MQTT 5 (Eclipse Mosquitto), QoS 1. The API subscribes with MQTTnet using a persistent session and acknowledges each message only after it is committed to PostgreSQL (at-least-once, duplicates removed by `seq`).
-- **Backend → app**: SignalR. _TODO (Phase 4)_
+- **Backend → app**: SignalR hub `/hubs/vehicles`; the server puts each connection in its fleet groups (summary or full payloads) and pushes every state and connectivity change.
 - **Mobile**: bare React Native (TypeScript), Android APK. _TODO (Phase 5)_
 - **Simulator**: .NET console app that plays the role of the drones (one MQTT client and Last Will per drone).
 
@@ -167,6 +167,29 @@ For a single vehicle the order is: not visible gives **404**, visible but role t
 - **Summary** (Viewer): `id, code, name, type, fleetId, fleetName, status, connectivity, lat, lon, batteryPct, lastSeenAt, lastTelemetryAt`
 - **Full** (Operator, Admin): summary + `altitudeM, speedMps, headingDeg, extra`. A Viewer's JSON does not contain these keys at all.
 - Before a vehicle's first telemetry, `status`, `lat`, `lon`, `batteryPct`, `lastSeenAt`, `lastTelemetryAt` are `null`.
+
+## Realtime (SignalR)
+
+Hub: `ws://<host>:8080/hubs/vehicles` (negotiate over HTTP first, as the SignalR clients do). Authenticate with the
+access token in the `access_token` query string (`accessTokenFactory` in the clients); this is accepted for `/hubs/*`
+only, REST needs the `Authorization` header.
+
+| Server → client | Payload | When |
+| --- | --- | --- |
+| `Subscribed` | `{fleets: [{id, name}], shape: "summary" \| "full"}` | Once, after the server has put the connection in its groups |
+| `VehicleUpdated` | Exactly the REST vehicle DTO: summary for Viewers, full for Operators/Admins | Newer telemetry was applied |
+| `ConnectivityChanged` | `{vehicleId, connectivity, lastSeenAt}` | Last Will, offline monitor, or a vehicle coming back online with an old message |
+
+- **The server decides the groups** (`fleet:{id}:summary` / `fleet:{id}:full`) from the database through the Access
+  module. The hub has no client-callable methods.
+- **Access changes apply at once**: when an admin changes a user's fleets, that user's open connections are closed by
+  the server; the client reconnects and gets the new groups.
+- **Token expiry**: a connection is closed when its access token expires (15 min); the client reconnects with a fresh
+  token.
+- **Offline detection**: immediately on a Last Will, and by a background check every 10 s that marks vehicles silent for
+  more than 60 s as `Offline` (`Realtime__OfflineCheckIntervalSeconds`, `Realtime__OfflineAfterSeconds`).
+- Broadcasting runs on its own queue, so slow clients never slow down ingest. A missed update is not retried; clients
+  fetch the REST snapshot on every (re)connect and then apply updates.
 
 ## Mobile app
 

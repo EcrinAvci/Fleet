@@ -17,4 +17,13 @@ public class VehicleEvent
 
     // Server time at which the backend processed it (always server clock).
     public DateTime ReceivedAt { get; set; }
+
+    public static VehicleEvent Create(Guid vehicleId, VehicleEventType type, string? from, string? to, DateTime occurredAt, DateTime receivedAt) =>
+        new() { VehicleId = vehicleId, Type = type, FromValue = from, ToValue = to, OccurredAt = occurredAt, ReceivedAt = receivedAt };
+
+    public static VehicleEvent WentOffline(Guid vehicleId, DateTime now) =>
+        Create(vehicleId, VehicleEventType.WentOffline, nameof(Connectivity.Online), nameof(Connectivity.Offline), now, now);
+
+    public static VehicleEvent CameOnline(Guid vehicleId, DateTime now) =>
+        Create(vehicleId, VehicleEventType.CameOnline, nameof(Connectivity.Offline), nameof(Connectivity.Online), now, now);
 }

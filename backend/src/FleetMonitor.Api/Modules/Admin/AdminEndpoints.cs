@@ -3,6 +3,7 @@ using FleetMonitor.Api.Infrastructure.Http;
 using FleetMonitor.Api.Infrastructure.Persistence;
 using FleetMonitor.Api.Infrastructure.Persistence.Entities;
 using FleetMonitor.Api.Modules.Access;
+using FleetMonitor.Api.Modules.Realtime;
 using FleetMonitor.Api.Modules.Vehicles;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -45,7 +46,14 @@ public static partial class AdminEndpoints
     }
 
     private static async Task<IResult> ReplaceUserFleets(
-        Guid id, ReplaceUserFleetsRequest request, HttpContext http, IAccessService accessService, AppDbContext db, TimeProvider clock, CancellationToken ct)
+        Guid id,
+        ReplaceUserFleetsRequest request,
+        HttpContext http,
+        IAccessService accessService,
+        IUserConnectionRegistry realtimeConnections,
+        AppDbContext db,
+        TimeProvider clock,
+        CancellationToken ct)
     {
         if (await RequireAdminAsync(http, accessService, ct) is { } denied)
             return denied;
@@ -62,12 +70,18 @@ public static partial class AdminEndpoints
         if (unknown.Count > 0)
             return ApiProblems.Invalid("fleetIds", $"Unknown fleet id(s): {string.Join(", ", unknown)}.");
 
-        // Replace = delete all + insert, in one transaction. Takes effect on the user's next request.
+        // Replace = delete all + insert, in one transaction. REST requests see it on the next request.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var previous = await db.UserFleets.Where(uf => uf.UserId == id).Select(uf => uf.FleetId).ToListAsync(ct);
         await db.UserFleets.Where(uf => uf.UserId == id).ExecuteDeleteAsync(ct);
         db.UserFleets.AddRange(fleetIds.Select(fleetId => new UserFleet { UserId = id, FleetId = fleetId }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+
+        // Open realtime connections were put in groups for the old fleets. Close them (after the commit,
+        // so the reconnect reads the new assignments); the client reconnects and gets the new groups.
+        if (!previous.ToHashSet().SetEquals(fleetIds))
+            realtimeConnections.AbortConnections(id);
 
         return TypedResults.Ok(await QueryUsers(db, clock, onlyUserId: id).SingleAsync(ct));
     }
