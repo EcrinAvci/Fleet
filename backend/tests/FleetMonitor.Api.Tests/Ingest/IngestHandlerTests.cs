@@ -208,6 +208,34 @@ public class IngestHandlerTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Status_change_uses_vehicle_time_and_connectivity_uses_server_time()
+    {
+        // A message from a backend outage, processed two hours after the vehicle sent it.
+        var (id, code) = await api.CreateTestVehicleAsync("Istanbul");
+        var processedAt = T0.AddHours(2);
+
+        await SendAsync(code, "telemetry", Telemetry(1, T0, status: "Charging"), receivedAt: processedAt);
+
+        var events = (await LoadAsync(id)).Events;
+        var statusChanged = Assert.Single(events, e => e.Type == VehicleEventType.StatusChanged);
+        var cameOnline = Assert.Single(events, e => e.Type == VehicleEventType.CameOnline);
+        Assert.Equal((T0, processedAt), (statusChanged.OccurredAt, statusChanged.ReceivedAt));         // vehicle fact
+        Assert.Equal((processedAt, processedAt), (cameOnline.OccurredAt, cameOnline.ReceivedAt));     // server fact
+    }
+
+    [Fact]
+    public async Task Offline_event_uses_server_time()
+    {
+        var (id, code) = await api.CreateTestVehicleAsync("Istanbul");
+        await SendAsync(code, "telemetry", Telemetry(1, T0), receivedAt: T0);
+
+        await SendAsync(code, "connection", """{"state":"offline"}""", receivedAt: T0.AddMinutes(3));
+
+        var wentOffline = Assert.Single((await LoadAsync(id)).Events, e => e.Type == VehicleEventType.WentOffline);
+        Assert.Equal((T0.AddMinutes(3), T0.AddMinutes(3)), (wentOffline.OccurredAt, wentOffline.ReceivedAt));
+    }
+
+    [Fact]
     public async Task Late_message_does_not_write_a_status_event()
     {
         var (id, code) = await api.CreateTestVehicleAsync("Istanbul");

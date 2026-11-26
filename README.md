@@ -81,6 +81,7 @@ Data is kept in the `postgres-data` volume, so it survives restarts. `docker com
 | Broker unreachable | The API reconnects with exponential backoff (up to 30 s) and resubscribes; health is `Degraded` meanwhile. |
 | Drone disconnects abruptly | The broker publishes its Last Will; the vehicle is marked `Offline` immediately with a `WentOffline` event. |
 | Message out of order (older `ts`) | Stored in history only; the latest state is not overwritten. |
+| Broker crashes | Mosquitto writes its state, including messages queued for the API's session, to disk every 60 s (`autosave_interval`). A crash loses at most about the last minute of queued messages; a normal broker restart loses nothing. |
 | Invalid payload or unknown vehicle code | Logged and dropped (acknowledged, since a retry would never succeed). |
 
 `seq` must never repeat for a vehicle. The simulator starts each drone's `seq` at the current Unix time in
@@ -156,7 +157,7 @@ All endpoints need `Authorization: Bearer <accessToken>`. Errors are `applicatio
 | `GET /api/vehicles?fleetId=&status=&connectivity=` | summary | full | full, all fleets | Sorted by code. Unknown/invisible `fleetId` gives `[]`. Bad `status`/`connectivity` gives 400. |
 | `GET /api/vehicles/{id}` | summary | full | full | 404 if the vehicle does not exist **or** is not visible (identical bodies). |
 | `GET /api/vehicles/{id}/track?from=&to=` | 403 | ✓ | ✓ | ISO 8601. Default: last 60 min. Max window 24 h (else 400). At most 5,000 points; if more, the **newest** 5,000, ascending, `truncated: true`. |
-| `GET /api/vehicles/{id}/events?limit=` | 403 | ✓ | ✓ | Newest first. `limit` 1–200, default 50. |
+| `GET /api/vehicles/{id}/events?limit=` | 403 | ✓ | ✓ | Newest first. `limit` 1–200, default 50. `occurredAt` is vehicle time for `StatusChanged` and server time for `CameOnline`/`WentOffline`; `receivedAt` is always server time. |
 | `GET /api/admin/users` | 403 | 403 | ✓ | Users with role, assigned fleets, `lockedOut`. |
 | `PUT /api/admin/users/{id}/fleets` | 403 | 403 | ✓ | `{fleetIds: [...]}` replaces the assignments; applies on the user's next request. |
 | `POST /api/admin/vehicles` | 403 | 403 | ✓ | `{code, name, fleetId}`. Code `^[A-Z0-9-]{3,32}$` (used in MQTT topics). 409 if the code exists. Starts `Offline`, no data. |

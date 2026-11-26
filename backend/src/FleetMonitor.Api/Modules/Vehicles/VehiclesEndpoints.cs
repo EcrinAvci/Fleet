@@ -151,7 +151,7 @@ public static class VehiclesEndpoints
             .Where(e => e.VehicleId == id)
             .OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.Id)
             .Take(take)
-            .Select(e => new VehicleEventDto(e.Id, e.Type, e.FromValue, e.ToValue, e.OccurredAt))
+            .Select(e => new VehicleEventDto(e.Id, e.Type, e.FromValue, e.ToValue, e.OccurredAt, e.ReceivedAt))
             .ToListAsync(ct);
 
         return TypedResults.Ok(events);

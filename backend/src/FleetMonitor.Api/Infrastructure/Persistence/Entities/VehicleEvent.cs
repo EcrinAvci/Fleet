@@ -8,5 +8,13 @@ public class VehicleEvent
     public VehicleEventType Type { get; set; }
     public string? FromValue { get; set; }
     public string? ToValue { get; set; }
+
+    // When it happened, on the clock of whoever knows the fact:
+    //   StatusChanged  -> vehicle time (`ts` of the telemetry that reported the new status)
+    //   CameOnline / WentOffline -> server time (connectivity is derived by the backend)
+    // After a backend outage, status changes from the gap therefore keep their real times.
     public DateTime OccurredAt { get; set; }
+
+    // Server time at which the backend processed it (always server clock).
+    public DateTime ReceivedAt { get; set; }
 }

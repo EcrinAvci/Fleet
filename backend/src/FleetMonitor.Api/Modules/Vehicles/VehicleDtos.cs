@@ -95,4 +95,5 @@ public sealed record TrackPointDto(
 // truncated: more points than the limit; the newest ones are returned (still in ascending order).
 public sealed record TrackDto(Guid VehicleId, DateTime From, DateTime To, bool Truncated, IReadOnlyList<TrackPointDto> Points);
 
-public sealed record VehicleEventDto(long Id, VehicleEventType Type, string? FromValue, string? ToValue, DateTime OccurredAt);
+// occurredAt: vehicle time for StatusChanged, server time for CameOnline/WentOffline. receivedAt: always server time.
+public sealed record VehicleEventDto(long Id, VehicleEventType Type, string? FromValue, string? ToValue, DateTime OccurredAt, DateTime ReceivedAt);

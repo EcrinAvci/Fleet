@@ -338,6 +338,10 @@ namespace FleetMonitor.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
                     b.Property<string>("ToValue")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")

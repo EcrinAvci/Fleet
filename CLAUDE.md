@@ -88,7 +88,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 | `vehicles` | `id` (uuid), `code` (unique, e.g. `DRN-IST-01`), `name`, `type` (`Drone`), `fleet_id`, `created_at` | `code` is used in MQTT topics. |
 | `vehicle_states` | `vehicle_id` (PK), `status`, `connectivity`, `last_seen_at` (server receive time), `last_telemetry_at` (vehicle time), `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `extra` (jsonb), `updated_at` | One row per vehicle: the latest state. |
 | `telemetry` | `id` (bigserial), `vehicle_id`, `seq`, `recorded_at`, `received_at`, `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `status`, `extra` (jsonb) | **Unique (`vehicle_id`, `seq`)** for idempotency. Index (`vehicle_id`, `recorded_at` desc). |
-| `vehicle_events` | `id`, `vehicle_id`, `type` (`StatusChanged`, `WentOffline`, `CameOnline`), `from_value`, `to_value`, `occurred_at` | Index (`vehicle_id`, `occurred_at` desc). |
+| `vehicle_events` | `id`, `vehicle_id`, `type` (`StatusChanged`, `WentOffline`, `CameOnline`), `from_value`, `to_value`, `occurred_at`, `received_at` | Index (`vehicle_id`, `occurred_at` desc). `occurred_at`: **vehicle `ts` for `StatusChanged`** (a vehicle fact), **server time for `CameOnline`/`WentOffline`** (server facts). `received_at`: server processing time for every event. |
 | `refresh_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `created_at`, `revoked_at`, `replaced_by_id` | |
 
 ## MQTT contract
@@ -129,7 +129,8 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - **Own reconnect loop** with exponential backoff (no managed client in MQTTnet 5); **resubscribe after every reconnect**. `/api/health` reports the MQTT connection: `Degraded` (HTTP 200) while disconnected.
 - **In-order processing**: the MQTT handler only writes to a **bounded `Channel` with a single consumer**; it never blocks the MQTT client. If the channel is full, log and drop (and ack, so the broker's in-flight slot is released). The channel can only fill if the broker sends more unacked messages than the client's MQTT 5 **Receive Maximum**, which is set to at most the channel capacity, so in practice the broker keeps the backlog in the persistent session instead.
 - **`IVehicleChangePublisher`** (Realtime module) is called after commit; Phase 3 ships a no-op implementation, Phase 4 implements it with SignalR.
-- Broker: `max_queued_messages` raised so a backend outage of several minutes is covered (Mosquitto's default of 1,000 is about 3 min at 6 msg/s).
+- Broker: `max_queued_messages` raised so a backend outage of several minutes is covered (Mosquitto's default of 1,000 is about 3 min at 6 msg/s). `autosave_interval 60`: a broker crash loses at most ~1 min of queued messages (default 30 min).
+- One **broker smoke test** (Testcontainers Mosquitto) covers `MqttIngestService` end to end; all ingest rules are tested on `IngestHandler` directly.
 
 ## REST API (`/api`)
 

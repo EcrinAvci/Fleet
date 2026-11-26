@@ -135,6 +135,7 @@ public sealed class ApiFixture : IAsyncLifetime
             FromValue = nameof(VehicleStatus.Idle),
             ToValue = nameof(VehicleStatus.Active),
             OccurredAt = t,
+            ReceivedAt = t,
         }));
         await db.SaveChangesAsync();
     }
