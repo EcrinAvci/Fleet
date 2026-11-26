@@ -3,12 +3,22 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace FleetMonitor.Api.Tests.Infrastructure;
 
-// Boots the real API in memory, pointed at the given PostgreSQL connection string.
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+// Boots the real API in memory against the given PostgreSQL database.
+// Defaults: demo seed on, login rate limit effectively off (one test turns it back on).
+public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<string, string?>? overrides = null)
+    : WebApplicationFactory<Program>
 {
+    public const string SigningKey = "test-signing-key-that-is-at-least-32-bytes-long";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Postgres", connectionString);
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("Seed:Enabled", "true");
+        builder.UseSetting("LoginRateLimit:PermitLimit", "10000");
+
+        foreach (var (key, value) in overrides ?? new Dictionary<string, string?>())
+            builder.UseSetting(key, value);
     }
 }

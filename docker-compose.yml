@@ -44,6 +44,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Jwt__SigningKey: ${Jwt__SigningKey:?set in .env}
+      Seed__Enabled: ${Seed__Enabled:-false}
     ports:
       - "${API_PORT:-8080}:8080"
     restart: unless-stopped

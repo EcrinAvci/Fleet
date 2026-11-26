@@ -63,6 +63,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - **Roles** (exactly one per user): `Viewer`, `Operator`, `Admin`.
 - **Fleets**: users are assigned to fleets. `Admin` sees all fleets regardless of assignment.
 - Fleet assignments are **read from the database on every request**, not put in the token, so removing an assignment takes effect immediately.
+- **Every authorization decision goes through the Access module**, using the role and fleets **from the database** (looked up once per request and cached for that request). The `role` claim in the JWT is informational only: **no claim-based role policies anywhere** (`RequireRole`, `[Authorize(Roles=…)]`, `IsInRole`). Endpoints only require an authenticated user; the Access module decides the rest.
 
 | Capability | Viewer | Operator | Admin |
 | --- | --- | --- | --- |
@@ -108,6 +109,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 
 - Connection topic: `vehicles/{code}/connection`. The vehicle publishes `{"state":"online"}` after connecting and sets a **Last Will** of `{"state":"offline"}` on the same topic.
 - Mosquitto: `allow_anonymous false`, two users from env vars: `backend` (subscribe) and `simulator` (publish). Per-vehicle credentials and ACLs are deliberately out of scope.
+- **Backend MQTT session must be persistent** (Phase 3): fixed client id, `CleanStart = false` and a session expiry interval, so QoS 1 messages queued by the broker while the backend is down are delivered when it restarts. Broker persistence (`persistence true`) only helps together with this.
 
 ### Ingest rules
 
@@ -124,7 +126,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | anyone | `{email, password}` → `{accessToken, refreshToken, expiresIn, user}`. Rate limited. Lockout after 5 failures. |
+| POST | `/auth/login` | anyone | `{email, password}` → `{accessToken, refreshToken, expiresIn, user}`. Rate limited: 10/min per client IP, `429` with `Retry-After`. Lockout after 5 failures; a locked-out account gets the same `401` as a wrong password. |
 | POST | `/auth/refresh` | anyone | Rotation, reuse detection. |
 | POST | `/auth/logout` | auth | Revokes the given refresh token. |
 | GET | `/me` | auth | User, role, fleets. |
@@ -136,7 +138,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 | GET | `/admin/users` | Admin | |
 | PUT | `/admin/users/{id}/fleets` | Admin | Replace the user's fleet assignments. |
 | POST | `/admin/vehicles` | Admin | Register a vehicle. |
-| GET | `/health` | anyone | Checks DB connectivity. |
+| GET | `/health` | anyone | Full path `/api/health`. Checks DB connectivity: `200` healthy, `503` unreachable. |
 
 ## SignalR
 
@@ -155,7 +157,11 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Every few minutes one drone **drops its connection abruptly** for ~90 s (disconnect with reason "with Will Message" so the broker publishes the Last Will). Occasionally one drone **stays connected but goes silent** for ~90 s (caught by the offline monitor).
 - `seq` increases monotonically per drone.
 
-## Seed data (Development only, documented in README)
+## Seed data (demo only, documented in README)
+
+- Enabled by configuration `Seed__Enabled=true` (set in `.env.example`, marked demo only), **not** by the environment name, so compose can run as `Production`. Default: disabled.
+- **Idempotent**: safe on every start. Creates what is missing (looked up by fleet name, vehicle code, user email) and never overwrites existing data, so admin changes to fleet assignments survive restarts.
+- The three roles are ensured on every start regardless of `Seed__Enabled` (reference data).
 
 - Fleets: `Istanbul`, `Ankara`. Vehicles: `DRN-IST-01..03`, `DRN-ANK-01..03`.
 - Users (password `Demo123!`): `admin@demo.local` (Admin), `operator.ist@demo.local` (Operator, Istanbul), `viewer.ank@demo.local` (Viewer, Ankara), `operator.all@demo.local` (Operator, both fleets).
@@ -190,7 +196,7 @@ Command: `dotnet test backend/` and `cd mobile && npm test`.
 
 Stop after each one (see top of file).
 
-0. **Scaffold.** Repo layout, solution, API with `/health`, test project, simulator project, `docker-compose.yml` with postgres (healthcheck) + mosquitto + api, `.env.example`, README skeleton. Acceptance: `docker compose up` → `/health` returns 200.
+0. **Scaffold.** Repo layout, solution, API with `/api/health`, test project, simulator project, `docker-compose.yml` with postgres (healthcheck) + mosquitto + api, `.env.example`, README skeleton. Acceptance: `docker compose up` → `/api/health` returns 200.
 1. **Persistence and auth.** Entities, first migration, seed, Identity + JWT login/refresh/logout/me, rate limiting, auth tests.
 2. **Access and REST.** Access module, vehicles/fleets/track/events/admin endpoints with role-shaped DTOs, access tests.
 3. **Ingest and simulator.** MQTTnet subscriber, ingest rules above, simulator, compose service for it, ingest tests. Acceptance: with compose up, `vehicle_states` changes every second.
