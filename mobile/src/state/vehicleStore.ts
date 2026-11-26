@@ -38,13 +38,14 @@ export const useVehicleStore = create<VehicleState>((set, get) => {
       set(s => ({ vehicles: applyVehicleUpdated(s.vehicles, vehicle) })),
     onConnectivityChanged: change =>
       set(s => ({ vehicles: applyConnectivityChanged(s.vehicles, change) })),
-    onLive: () =>
-      set(s => ({ connection: { ...s.connection, live: true } })),
+    onLive: () => set(s => ({ connection: { ...s.connection, live: true } })),
     onNotLive: () => {
       const { connection } = get();
       if (connection.live) {
         const now = Date.now();
-        set({ connection: { live: false, notLiveSince: now, lastLiveAt: now } });
+        set({
+          connection: { live: false, notLiveSince: now, lastLiveAt: now },
+        });
       }
     },
   });
@@ -66,7 +67,11 @@ export const useVehicleStore = create<VehicleState>((set, get) => {
     stopLive: () => realtime.stop(),
 
     reset() {
-      set({ vehicles: {}, connection: initialConnection(), hasSnapshot: false });
+      set({
+        vehicles: {},
+        connection: initialConnection(),
+        hasSnapshot: false,
+      });
     },
   };
 });

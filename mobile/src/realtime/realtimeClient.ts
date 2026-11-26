@@ -11,7 +11,11 @@
 // Our own reconnect loop (not withAutomaticReconnect): one path for every kind of close, including
 // the server closing on token expiry or after a fleet change, and it never gives up while wanted.
 // Each attempt uses a new connection; events of an older one are ignored (generation check).
-import type { ConnectivityChanged, Subscribed, Vehicle } from '../vehicles/types';
+import type {
+  ConnectivityChanged,
+  Subscribed,
+  Vehicle,
+} from '../vehicles/types';
 
 // The part of @microsoft/signalr's HubConnection we use (a fake in the tests).
 export interface HubLike {

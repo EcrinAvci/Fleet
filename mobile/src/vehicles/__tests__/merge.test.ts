@@ -52,24 +52,33 @@ describe('applySnapshot', () => {
   it('keeps an Offline push against an older Online snapshot row', () => {
     // lastTelemetryAt is the same in both: only `version` can order them.
     const current = map(vehicle('a', 8, { connectivity: 'Offline' }));
-    const next = applySnapshot(current, [vehicle('a', 7, { connectivity: 'Online' })]);
+    const next = applySnapshot(current, [
+      vehicle('a', 7, { connectivity: 'Online' }),
+    ]);
     expect(next.a.connectivity).toBe('Offline');
   });
 
   it('takes a newer snapshot row', () => {
-    const next = applySnapshot(map(vehicle('a', 3)), [vehicle('a', 4, { lat: 1 })]);
+    const next = applySnapshot(map(vehicle('a', 3)), [
+      vehicle('a', 4, { lat: 1 }),
+    ]);
     expect(next.a.lat).toBe(1);
   });
 
   it('drops vehicles that are no longer in the snapshot (fleet unassigned)', () => {
-    const next = applySnapshot(map(vehicle('a', 1), vehicle('b', 1)), [vehicle('a', 1)]);
+    const next = applySnapshot(map(vehicle('a', 1), vehicle('b', 1)), [
+      vehicle('a', 1),
+    ]);
     expect(Object.keys(next)).toEqual(['a']);
   });
 });
 
 describe('applyVehicleUpdated', () => {
   it('applies a newer version', () => {
-    const next = applyVehicleUpdated(map(vehicle('a', 1)), vehicle('a', 2, { batteryPct: 42 }));
+    const next = applyVehicleUpdated(
+      map(vehicle('a', 1)),
+      vehicle('a', 2, { batteryPct: 42 }),
+    );
     expect(next.a.batteryPct).toBe(42);
   });
 

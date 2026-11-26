@@ -4,21 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNow } from '../realtime/useLiveVehicles';
 import { useVehicleStore } from '../state/vehicleStore';
 import { banner } from '../vehicles/format';
+import { markerColor } from '../vehicles/mapData';
 import type { Vehicle } from '../vehicles/types';
 import { bannerColors, radius, spacing, statusColors } from './theme';
-
-// Grey when offline or before the first telemetry; otherwise the status colour.
-export function vehicleColor(vehicle: Vehicle): string {
-  if (vehicle.connectivity === 'Offline' || vehicle.status === null) {
-    return statusColors.offline;
-  }
-  return statusColors[vehicle.status];
-}
 
 export function StatusBadge({ vehicle }: { vehicle: Vehicle }) {
   const label = vehicle.status ?? 'No data yet';
   return (
-    <View style={[styles.badge, { backgroundColor: vehicleColor(vehicle) }]}>
+    <View style={[styles.badge, { backgroundColor: markerColor(vehicle) }]}>
       <Text style={styles.badgeText}>{label}</Text>
     </View>
   );
@@ -31,7 +24,11 @@ export function ConnectivityLabel({ vehicle }: { vehicle: Vehicle }) {
       <View
         style={[
           styles.dot,
-          { backgroundColor: online ? statusColors.Active : statusColors.offline },
+          {
+            backgroundColor: online
+              ? statusColors.Active
+              : statusColors.offline,
+          },
         ]}
       />
       <Text style={styles.connectivity}>{vehicle.connectivity}</Text>

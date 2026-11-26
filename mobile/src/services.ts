@@ -63,11 +63,15 @@ export const api = createApiClient({
 // HTTP client (proactive refresh, one shared in-flight refresh); SignalR puts it in the access_token
 // query string. Logging is off: the client's messages can contain that URL, and the connection state
 // is shown to the user by the banner anyway.
+// skipNegotiation (WebSockets only): the negotiate step builds its URL by assigning URL.pathname,
+// which React Native's URL implementation does not support ("Cannot assign to property 'pathname'
+// which has only a getter"). Going straight to the WebSocket avoids it without a URL polyfill.
 export function createHubConnection() {
   return new HubConnectionBuilder()
     .withUrl(`${serverUrl.get()}/hubs/vehicles`, {
       accessTokenFactory: () => session.getAccessToken(),
       transport: HttpTransportType.WebSockets,
+      skipNegotiation: true,
     })
     .configureLogging(LogLevel.None)
     .build();

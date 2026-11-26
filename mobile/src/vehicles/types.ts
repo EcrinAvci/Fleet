@@ -63,3 +63,33 @@ export interface Subscribed {
   fleets: FleetRef[];
   shape: 'summary' | 'full';
 }
+
+// GET /api/vehicles/{id}/track (Operator, Admin). Points ascending; `truncated`: the newest were kept.
+export interface TrackPointDto {
+  recordedAt: string;
+  lat: number;
+  lon: number;
+  altitudeM: number | null;
+  speedMps: number | null;
+  headingDeg: number | null;
+  batteryPct: number;
+  status: VehicleStatus;
+}
+
+export interface Track {
+  vehicleId: string;
+  from: string;
+  to: string;
+  truncated: boolean;
+  points: TrackPointDto[];
+}
+
+// GET /api/vehicles/{id}/events (Operator, Admin), newest first.
+export interface VehicleEvent {
+  id: number;
+  type: 'StatusChanged' | 'WentOffline' | 'CameOnline';
+  fromValue: string | null;
+  toValue: string | null;
+  occurredAt: string;
+  receivedAt: string;
+}

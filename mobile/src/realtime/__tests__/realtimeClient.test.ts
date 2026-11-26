@@ -100,7 +100,13 @@ it('forwards pushes that arrive while the snapshot is in flight', async () => {
   await flush();
 
   // The store merges both by version, so the order does not matter for correctness.
-  expect(events).toEqual(['fetch', 'vehicle:a', 'connectivity:a', 'snapshot:1', 'live']);
+  expect(events).toEqual([
+    'fetch',
+    'vehicle:a',
+    'connectivity:a',
+    'snapshot:1',
+    'live',
+  ]);
 });
 
 it('reconnects with a new connection after a close and resyncs from a new snapshot', async () => {

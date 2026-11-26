@@ -61,3 +61,39 @@ export function banner(
         : `Offline – data from ${relativeTime(connection.lastLiveAt, now)}`,
   };
 }
+
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// Phone-local wall-clock time: "14:03:22" today, "26 Nov 14:03" on another day.
+export function clockTime(iso: string | null, now: number): string {
+  if (iso === null) {
+    return '–';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'unknown';
+  }
+  const today = new Date(now);
+  const sameDay =
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate();
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return sameDay
+    ? `${hm}:${pad(date.getSeconds())}`
+    : `${date.getDate()} ${MONTHS[date.getMonth()]} ${hm}`;
+}

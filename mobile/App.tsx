@@ -4,23 +4,16 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect } from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type { RootStackParamList, TabParamList } from './src/navigation';
 import { useLiveVehicles } from './src/realtime/useLiveVehicles';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { MapScreen } from './src/screens/MapScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { StartupScreen } from './src/screens/StartupScreen';
+import { VehicleDetailScreen } from './src/screens/VehicleDetailScreen';
 import { VehiclesScreen } from './src/screens/VehiclesScreen';
 import { useAuthStore } from './src/state/authStore';
 import { colors } from './src/ui/theme';
-
-export type RootStackParamList = {
-  Login: undefined;
-  Main: undefined;
-};
-
-export type TabParamList = {
-  Vehicles: undefined;
-  Profile: undefined;
-};
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -40,6 +33,7 @@ function MainTabs() {
   useLiveVehicles();
   return (
     <Tab.Navigator screenOptions={tabOptions}>
+      <Tab.Screen name="Map" component={MapScreen} />
       <Tab.Screen name="Vehicles" component={VehiclesScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
@@ -69,11 +63,18 @@ export default function App() {
             }}
           >
             {status === 'signedIn' ? (
-              <Stack.Screen
-                name="Main"
-                component={MainTabs}
-                options={{ headerShown: false }}
-              />
+              <>
+                <Stack.Screen
+                  name="Main"
+                  component={MainTabs}
+                  options={{ headerShown: false }}
+                />
+                <Stack.Screen
+                  name="VehicleDetail"
+                  component={VehicleDetailScreen}
+                  options={{ title: 'Vehicle' }}
+                />
+              </>
             ) : (
               <Stack.Screen
                 name="Login"

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useRootNavigation } from '../navigation';
 import { useNow } from '../realtime/useLiveVehicles';
 import { useVehicleStore } from '../state/vehicleStore';
 import { colors, radius, spacing, text } from '../ui/theme';
@@ -28,11 +29,8 @@ type StatusFilter = VehicleStatus | 'All';
 type ConnectivityFilter = Connectivity | 'All';
 
 // Vehicles of the user's fleets, live. Filter by status and connectivity.
-export function VehiclesScreen({
-  onOpen,
-}: {
-  onOpen?: (vehicle: Vehicle) => void;
-}) {
+export function VehiclesScreen() {
+  const navigation = useRootNavigation();
   const vehicles = useVehicleStore(s => s.vehicles);
   const hasSnapshot = useVehicleStore(s => s.hasSnapshot);
   const [status, setStatus] = useState<StatusFilter>('All');
@@ -58,7 +56,12 @@ export function VehiclesScreen({
         contentContainerStyle={styles.filterContent}
       >
         {(['All', ...VEHICLE_STATUSES] as StatusFilter[]).map(s => (
-          <Chip key={s} label={s} selected={status === s} onPress={() => setStatus(s)} />
+          <Chip
+            key={s}
+            label={s}
+            selected={status === s}
+            onPress={() => setStatus(s)}
+          />
         ))}
         <View style={styles.separator} />
         {(['All', 'Online', 'Offline'] as ConnectivityFilter[]).map(c => (
@@ -86,7 +89,11 @@ export function VehiclesScreen({
             </Text>
           }
           renderItem={({ item }) => (
-            <VehicleRow vehicle={item} now={now} onPress={onOpen} />
+            <VehicleRow
+              vehicle={item}
+              now={now}
+              onPress={v => navigation.navigate('VehicleDetail', { id: v.id })}
+            />
           )}
         />
       )}
@@ -181,7 +188,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginRight: spacing.sm,
   },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
   chipText: { fontSize: 13, color: colors.text },
   chipTextSelected: { color: '#fff', fontWeight: '600' },
   loading: { marginTop: spacing.xxl },

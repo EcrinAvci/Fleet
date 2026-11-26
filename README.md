@@ -197,8 +197,10 @@ only, REST needs the `Authorization` header.
 
 Bare React Native 0.87 (TypeScript, New Architecture), Android only. Code in [`mobile/`](mobile/).
 
-**Status: 5a** — login (server URL, email, password), session handling with refresh-token rotation, profile screen.
-Vehicles, map and live updates follow in 5b/5c.
+**Status: 5c** — login (server URL, email, password) with refresh-token rotation; Map, Vehicles and Profile tabs;
+vehicle detail; live updates over SignalR with a connection banner (`Live` / `Reconnecting…` /
+`Offline – data from 2 min ago`). The live connection runs only while the app is in the foreground; coming back
+reconnects and reloads the snapshot.
 
 ### Connect the phone to the API
 
@@ -243,6 +245,12 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
   is killed after the server has rotated the token but before the new one is saved in the Keychain, the next start
   sends the old token, and every session of that user ends (they simply log in again). The window is a few
   milliseconds. A grace period for the previous token would close it but weaken theft detection; we chose strict.
+- **The track on the detail screen is a snapshot.** It is loaded when the screen opens (and with "Refresh history");
+  the vehicle's current position on it is live, the line does not grow by itself.
+- **A vehicle registered while the app is open appears on the next reconnect** (pushes for unknown vehicles are
+  ignored; the snapshot brings them). Bringing the app to the foreground again is enough.
+- **A role change keeps the old payload shape until the vehicle's next update** (the merge rule only accepts a
+  higher `version`). In practice the next telemetry, about a second later, fixes it.
 
 ## Troubleshooting
 
