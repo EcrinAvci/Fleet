@@ -4,7 +4,17 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
-> Status: Phase 4 (realtime). Sections marked _TODO_ are filled in by later phases.
+## Quick start
+
+```sh
+cp .env.example .env                 # placeholder values work for a local demo
+docker compose up --build -d         # postgres, mosquitto, api, simulator
+curl http://localhost:8080/api/health    # -> Healthy
+```
+
+Then install the Android app ([Mobile app](#mobile-app)), enter `<laptop LAN IP>:8080` as the server and sign in
+with a [seed user](#seed-users-demo-only-seed__enabledtrue), e.g. `operator.ist@demo.local` / `Demo123!`.
+Screenshots and a demo video script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## Architecture (short)
 
@@ -12,16 +22,33 @@ restricted per fleet and role.
 - **Auth**: ASP.NET Core Identity (password hashing, lockout) + own JWT access tokens (15 min) and rotating refresh tokens (7 days, stored hashed).
 - **Vehicles → backend**: MQTT 5 (Eclipse Mosquitto), QoS 1. The API subscribes with MQTTnet using a persistent session and acknowledges each message only after it is committed to PostgreSQL (at-least-once, duplicates removed by `seq`).
 - **Backend → app**: SignalR hub `/hubs/vehicles`; the server puts each connection in its fleet groups (summary or full payloads) and pushes every state and connectivity change.
-- **Mobile**: bare React Native (TypeScript), Android APK. _TODO (Phase 5)_
+- **Mobile**: bare React Native (TypeScript), Android APK. REST snapshot plus SignalR pushes, merged by a per-vehicle
+  `version`; MapLibre with OpenStreetMap tiles.
 - **Simulator**: .NET console app that plays the role of the drones (one MQTT client and Last Will per drone).
+
+```
+ simulator ──MQTT (QoS 1)──► mosquitto ──► API ──EF Core──► PostgreSQL
+ (6 drones,                              │  modules: Auth, Access, Vehicles,
+  Last Will each)                        │  Ingest, Realtime, Admin
+                                         ├──REST /api/*──────────► Android app
+                                         └──SignalR /hubs/vehicles─►  (snapshot + live pushes)
+```
+
+Repository layout: `backend/` (API and tests), `simulator/`, `mobile/`, `infra/mosquitto/` (broker config),
+`docker-compose.yml`, `.env.example`, `docs/`.
 
 ## Prerequisites
 
-| Tool | Needed for |
-| --- | --- |
-| Docker (Desktop) with Compose v2 | Running the stack; backend tests (Testcontainers) |
-| .NET 10 SDK | Building and testing the backend locally |
-| Node LTS, JDK 17, Android SDK | Building the mobile app _(Phase 5)_ |
+| Tool | Version used | Needed for |
+| --- | --- | --- |
+| Docker Desktop (or Docker Engine) with Compose v2 | 29.x, Compose 5.x | Running the stack; backend tests (Testcontainers) |
+| .NET SDK | 10.0 | Backend tests, running the API outside Docker |
+| Node.js | 22 LTS (≥ 22.11) | Mobile app: install, tests, JavaScript bundle |
+| JDK | 17 | Building the APK |
+| Android SDK | platform 37, build-tools, NDK (Gradle downloads missing parts) | Building the APK; `adb` to install it |
+
+Only Docker is needed to run the backend and the simulator. Give Docker at least ~4 GB of free disk space: the
+first build pulls the .NET SDK image.
 
 ## Configuration
 
@@ -79,6 +106,7 @@ Data is kept in the `postgres-data` volume, so it survives restarts. `docker com
 | API crashes after storing a message but before acknowledging it | The broker redelivers it; the unique (`vehicle_id`, `seq`) index makes the second copy a no-op. |
 | Database briefly unreachable | The message is retried with backoff and not acknowledged; the broker holds the rest. |
 | Broker unreachable | The API reconnects with exponential backoff (up to 30 s) and resubscribes; health is `Degraded` meanwhile. |
+| Database not up yet when the API starts (e.g. after Docker restarts) | The API retries for up to 60 s with backoff (`Database__StartupRetrySeconds`), then exits with code 1 and Docker restarts it (`restart: unless-stopped` on every service). |
 | Drone disconnects abruptly | The broker publishes its Last Will; the vehicle is marked `Offline` immediately with a `WentOffline` event. |
 | Message out of order (older `ts`) | Stored in history only; the latest state is not overwritten. |
 | Broker crashes | Mosquitto writes its state, including messages queued for the API's session, to disk every 60 s (`autosave_interval`). A crash loses at most about the last minute of queued messages; a normal broker restart loses nothing. |
@@ -90,11 +118,28 @@ and send `seq = bootCounter << 32 | messageCounter`.
 
 ## Tests
 
-Docker must be running (the tests start a throwaway PostgreSQL container).
-
 ```sh
-dotnet test backend/
+dotnet test backend/          # needs Docker running: the tests start a throwaway PostgreSQL container (~30 s)
+cd mobile && npm ci && npm test   # Jest, no device needed (~10 s)
 ```
+
+Backend (xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL; tests create JWTs directly):
+
+- **Auth**: login success and failure, lockout, rate limit, timing of failure paths, refresh rotation, reuse of a
+  revoked refresh token revokes all of the user's tokens.
+- **Access and REST**: an Ankara viewer gets 404 for an Istanbul vehicle and lists only Ankara; viewer gets 403 on
+  track and events; viewer JSON has no full-telemetry keys; admin sees everything; admin endpoints.
+- **Ingest** (on `IngestHandler` directly, plus one smoke test through a real Mosquitto container): out-of-order
+  message only goes to history, duplicate `seq` ignored, invalid payload rejected, unknown vehicle ignored, status
+  change writes an event.
+- **Realtime**: an Ankara viewer's connection receives no Istanbul updates and only summary payloads; connections
+  close on token expiry and after a fleet change; offline monitor marks a silent vehicle `Offline` and the next
+  message brings it back.
+- **Operations**: no password, token or token hash ever reaches the logs; startup retry window.
+
+Mobile (Jest): version merge for snapshots and pushes, refresh de-duplication (parallel 401s share one refresh),
+API client, realtime connection loop (snapshot on `Subscribed`, reconnect backoff, stop/background, recovery from a
+rejected hub token), map data and formatting.
 
 ## Backend development without Docker for the API
 
@@ -109,6 +154,17 @@ dotnet tool restore
 ConnectionStrings__Postgres="Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x" \
   dotnet ef migrations add <Name> --project backend/src/FleetMonitor.Api --output-dir Infrastructure/Persistence/Migrations
 ```
+
+## Logs
+
+```sh
+docker compose logs -f api
+```
+
+Outside Development the API writes one JSON object per line (built-in JSON console formatter) with its scopes:
+every line of an HTTP request carries `TraceId` (also returned to clients as the `X-Trace-Id` header), and every
+line written while an MQTT message is processed carries `VehicleCode`. Development uses the readable text format.
+Passwords, access tokens, refresh tokens and token hashes are never logged; a test enforces this.
 
 ## Seed users (demo only, `Seed__Enabled=true`)
 
@@ -171,7 +227,8 @@ For a single vehicle the order is: not visible gives **404**, visible but role t
 
 ## Realtime (SignalR)
 
-Hub: `ws://<host>:8080/hubs/vehicles` (negotiate over HTTP first, as the SignalR clients do). Authenticate with the
+Hub: `ws://<host>:8080/hubs/vehicles` (with or without the negotiate step; the Android app connects directly over
+WebSockets). Authenticate with the
 access token in the `access_token` query string (`accessTokenFactory` in the clients); this is accepted for `/hubs/*`
 only, REST needs the `Authorization` header.
 
@@ -221,7 +278,7 @@ Prerequisites: Node 22 LTS, JDK 17, Android SDK (`ANDROID_HOME` set; Gradle down
 
 ```sh
 cd mobile
-npm install
+npm ci
 npm test
 
 # Standalone APK (JavaScript bundled, signed with the debug keystore; installs on any phone):
@@ -265,3 +322,14 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
 - **No telemetry arrives**: `docker compose logs simulator` should show six "connected" lines; `docker compose logs api`
   shows `Rejected message ...` with the reason for any message that fails validation.
 - **API exits at startup with `JwtOptions` validation errors**: `Jwt__SigningKey` is missing or shorter than 32 characters.
+- **API restarts in a loop with `Database initialization failed`**: PostgreSQL did not become reachable within 60 s.
+  Check `docker compose ps` / `docker compose logs postgres` (a full disk is a common cause).
+- **App: "Cannot reach the server"**: open `http://<LAN-IP>:8080/api/health` in the phone's browser. If that fails,
+  the phone is on another network, the IP changed, or the laptop's firewall blocks Docker. On an emulator use
+  `10.0.2.2:8080`.
+- **App banner stays on `Reconnecting…` / `Offline`** while REST works: the WebSocket to `/hubs/vehicles` is blocked
+  (some proxies or guest Wi-Fi networks do this). The app retries for as long as it is in the foreground.
+- **App: "Your session has ended"**: the refresh token was rejected (expired after 7 days, revoked, or used twice).
+  Sign in again.
+- **`adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`**: an APK signed with another key is installed.
+  Uninstall it first (`adb uninstall com.fleetmonitor`).
