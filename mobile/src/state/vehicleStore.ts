@@ -29,6 +29,8 @@ export const useVehicleStore = create<VehicleState>((set, get) => {
   const realtime = createRealtimeClient({
     createConnection: createHubConnection,
     fetchSnapshot: () => api.get<Vehicle[]>('/api/vehicles'),
+    // Hub keeps failing: a REST call lets the HTTP client's 401 -> refresh -> sign-out path run.
+    checkSession: () => api.get('/api/me'),
     onSnapshot: rows =>
       set(s => ({
         vehicles: applySnapshot(s.vehicles, rows),

@@ -209,3 +209,71 @@ it('start() is idempotent and works again after stop()', async () => {
   await flush();
   expect(hubs).toHaveLength(2);
 });
+
+describe('checkSession after repeated failed starts', () => {
+  function setupWithCheck(results: boolean[]) {
+    const hubs: FakeHub[] = [];
+    const checkSession = jest.fn(async () => {});
+    const client = createRealtimeClient({
+      createConnection: () => {
+        const ok = results[hubs.length] ?? false;
+        const hub = new FakeHub(async () => {
+          if (!ok) {
+            throw new Error('rejected');
+          }
+        });
+        hubs.push(hub);
+        return hub;
+      },
+      fetchSnapshot: async () => [],
+      onSnapshot: () => {},
+      onVehicleUpdated: () => {},
+      onConnectivityChanged: () => {},
+      onLive: () => {},
+      onNotLive: () => {},
+      retryDelaysMs: [1_000],
+      checkSession,
+      checkSessionAfterFailures: 3,
+    });
+    const runAttempts = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        await flush();
+        jest.advanceTimersByTime(1_000);
+      }
+      await flush();
+    };
+    return { client, hubs, checkSession, runAttempts };
+  }
+
+  it('checks the session after every third consecutive failure', async () => {
+    const { client, checkSession, runAttempts } = setupWithCheck([]);
+    client.start();
+    await runAttempts(1); // 2 failures
+    expect(checkSession).not.toHaveBeenCalled();
+    await runAttempts(1); // 3
+    expect(checkSession).toHaveBeenCalledTimes(1);
+    await runAttempts(3); // 6
+    expect(checkSession).toHaveBeenCalledTimes(2);
+    await client.stop();
+  });
+
+  it('counts from zero again after a live period', async () => {
+    // fail, fail, ok (live), then fail, fail: never 3 in a row
+    const { client, hubs, checkSession, runAttempts } = setupWithCheck([
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    client.start();
+    await runAttempts(2);
+    hubs[2].emit('Subscribed', {});
+    await flush();
+    hubs[2].serverClose();
+    await runAttempts(2);
+    expect(hubs.length).toBeGreaterThanOrEqual(5);
+    expect(checkSession).not.toHaveBeenCalled();
+    await client.stop();
+  });
+});
