@@ -257,6 +257,46 @@ describe('checkSession after repeated failed starts', () => {
     await client.stop();
   });
 
+  it('counts a connection closed before Subscribed as a failed attempt', async () => {
+    // start() succeeds, but the server closes the connection at once (user without access).
+    const { client, hubs, checkSession, runAttempts } = setupWithCheck([
+      true,
+      true,
+      true,
+    ]);
+    client.start();
+    for (let i = 0; i < 3; i++) {
+      await flush();
+      hubs[i].serverClose();
+      await runAttempts(0);
+      jest.advanceTimersByTime(1_000);
+    }
+    await flush();
+    expect(checkSession).toHaveBeenCalledTimes(1);
+    await client.stop();
+  });
+
+  it('does not count a normal interruption after going live', async () => {
+    const { client, hubs, checkSession } = setupWithCheck([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    client.start();
+    for (let i = 0; i < 4; i++) {
+      await flush();
+      hubs[i].emit('Subscribed', {});
+      await flush();
+      hubs[i].serverClose();
+      jest.advanceTimersByTime(1_000);
+    }
+    await flush();
+    expect(hubs.length).toBeGreaterThanOrEqual(4);
+    expect(checkSession).not.toHaveBeenCalled();
+    await client.stop();
+  });
+
   it('counts from zero again after a live period', async () => {
     // fail, fail, ok (live), then fail, fail: never 3 in a row
     const { client, hubs, checkSession, runAttempts } = setupWithCheck([

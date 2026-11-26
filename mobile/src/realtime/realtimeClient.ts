@@ -12,10 +12,12 @@
 // the server closing on token expiry or after a fleet change, and it never gives up while wanted.
 // Each attempt uses a new connection; events of an older one are ignored (generation check).
 //
-// A rejected token is invisible here: with skipNegotiation the server's 401 surfaces only as a failed
-// WebSocket handshake, which looks like any other outage. So after every few consecutive failed
-// starts, checkSession() makes one REST call through the normal HTTP client, whose 401 -> refresh ->
-// sign-out path then fixes the token (the next attempt uses the refreshed one) or ends the session.
+// Auth problems are invisible here. With skipNegotiation a 401 surfaces only as a failed WebSocket
+// handshake; a valid token of a user without access (role removed, user deleted) connects and is then
+// closed by the server before Subscribed. Both look like an outage. So every attempt that ends before
+// going live counts as failed, and after every few in a row checkSession() makes one REST call
+// through the normal HTTP client, whose 401 -> refresh -> sign-out path then fixes the token (the
+// next attempt uses the refreshed one) or ends the session.
 import type {
   ConnectivityChanged,
   Subscribed,
@@ -39,7 +41,8 @@ export interface RealtimeOptions {
   onLive(): void;
   onNotLive(): void;
   retryDelaysMs?: number[];
-  // Called after every `checkSessionAfterFailures` consecutive failed starts. Errors are ignored.
+  // Called after every `checkSessionAfterFailures` consecutive attempts that ended before going
+  // live (start failed, or closed before Subscribed + snapshot). Errors are ignored.
   checkSession?: () => Promise<unknown>;
   checkSessionAfterFailures?: number;
 }
@@ -49,7 +52,7 @@ export const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 export function createRealtimeClient(options: RealtimeOptions) {
   const delays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   const checkEvery = options.checkSessionAfterFailures ?? 3;
-  let failedStarts = 0; // consecutive; reset once live
+  let failedAttempts = 0; // consecutive attempts that ended before going live; reset once live
   let wanted = false;
   let generation = 0;
   let attempt = 0;
@@ -70,6 +73,17 @@ export function createRealtimeClient(options: RealtimeOptions) {
     }, delay);
   }
 
+  let reachedLive = false; // the current connection got its snapshot
+
+  function attemptFailed() {
+    options.onNotLive();
+    failedAttempts++;
+    if (options.checkSession && failedAttempts % checkEvery === 0) {
+      options.checkSession().catch(() => {});
+    }
+    scheduleReconnect();
+  }
+
   async function syncSnapshot(gen: number, conn: HubLike) {
     try {
       const rows = await options.fetchSnapshot();
@@ -78,7 +92,8 @@ export function createRealtimeClient(options: RealtimeOptions) {
       }
       options.onSnapshot(rows);
       attempt = 0;
-      failedStarts = 0;
+      failedAttempts = 0;
+      reachedLive = true;
       options.onLive();
     } catch {
       // Without a snapshot the pushes alone could leave stale vehicles: start over.
@@ -90,6 +105,7 @@ export function createRealtimeClient(options: RealtimeOptions) {
 
   async function connect() {
     const gen = ++generation;
+    reachedLive = false;
     const conn = options.createConnection();
     connection = conn;
 
@@ -110,9 +126,14 @@ export function createRealtimeClient(options: RealtimeOptions) {
       }
     });
     conn.onclose(() => {
-      if (gen === generation) {
-        options.onNotLive();
+      if (gen !== generation) {
+        return;
+      }
+      if (reachedLive) {
+        options.onNotLive(); // a normal interruption: reconnect, no session check
         scheduleReconnect();
+      } else {
+        attemptFailed(); // closed before Subscribed + snapshot (e.g. no access)
       }
     });
 
@@ -120,12 +141,7 @@ export function createRealtimeClient(options: RealtimeOptions) {
       await conn.start();
     } catch {
       if (gen === generation) {
-        options.onNotLive();
-        failedStarts++;
-        if (options.checkSession && failedStarts % checkEvery === 0) {
-          options.checkSession().catch(() => {});
-        }
-        scheduleReconnect();
+        attemptFailed();
       }
     }
   }
@@ -138,7 +154,7 @@ export function createRealtimeClient(options: RealtimeOptions) {
       }
       wanted = true;
       attempt = 0;
-      failedStarts = 0;
+      failedAttempts = 0;
       connect();
     },
 

@@ -25,7 +25,13 @@ async function waitFor(condition: () => boolean, timeoutMs = 2_000) {
   }
 }
 
-function setup(refreshAccepted: boolean) {
+// 'handshake': the server answers the WebSocket upgrade with 401 (start() fails).
+// 'closeAfterConnect': the token is valid but the user has no access: start() succeeds, then the
+// server closes the connection before Subscribed.
+function setup(
+  refreshAccepted: boolean,
+  rejectAs: 'handshake' | 'closeAfterConnect' = 'handshake',
+) {
   // The server accepts only access-2: access-1 was signed with the old key.
   const server = fakeServer({
     'POST /api/auth/login': () => ({ status: 200, body: authResponse(1) }),
@@ -56,18 +62,26 @@ function setup(refreshAccepted: boolean) {
     // Like SignalR's accessTokenFactory: every start asks the session for the current token.
     createConnection: (): HubLike => {
       const handlers: Record<string, (...a: any[]) => void> = {};
+      let close: (() => void) | undefined;
       return {
         on: (method, handler) => {
           handlers[method] = handler;
         },
-        onclose: () => {},
+        onclose: callback => {
+          close = callback;
+        },
         start: async () => {
           const token = await session.getAccessToken();
           hubTokens.push(token);
           if (token !== 'access-2') {
-            throw new Error('WebSocket failed to connect'); // what a 401 looks like here
+            if (rejectAs === 'handshake') {
+              throw new Error('WebSocket failed to connect'); // what a 401 looks like here
+            }
+            setTimeout(() => close?.(), 0); // OnConnectedAsync: no access -> Abort()
+            return;
           }
           subscribed++;
+          handlers.Subscribed?.({ fleets: [], shape: 'full' });
         },
         stop: async () => {},
       };
@@ -110,5 +124,18 @@ it('ends the session when the refresh token is rejected too', async () => {
   await waitFor(() => expired.mock.calls.length > 0);
   await client.stop(); // in the app, sign-out unmounts the screens, which stops the client
 
+  expect(expired).toHaveBeenCalledTimes(1);
+});
+
+it('also ends the session when the hub accepts the token but closes before Subscribed', async () => {
+  const { session, client, hubTokens } = setup(false, 'closeAfterConnect');
+  await session.login('operator.ist@demo.local', 'pw');
+  const expired = jest.fn();
+  session.onExpired(expired);
+
+  client.start();
+  await waitFor(() => expired.mock.calls.length > 0);
+
+  expect(hubTokens).toEqual(['access-1', 'access-1', 'access-1']);
   expect(expired).toHaveBeenCalledTimes(1);
 });
