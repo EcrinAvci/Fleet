@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FleetMonitor.Api.Infrastructure.Http;
 using FleetMonitor.Api.Infrastructure.Persistence;
 using FleetMonitor.Api.Modules.Access;
 using FleetMonitor.Api.Modules.Admin;
@@ -27,8 +28,11 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 // (WebApplication enables the developer exception page there by default).
 // The per-request traceId is removed from the body so that equal errors have byte-identical bodies
 // (a 404 for an invisible vehicle must look exactly like one for a vehicle that does not exist).
-// The trace id is still in the server logs.
+// It is sent as the X-Trace-Id response header instead (TraceIdHeader).
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions.Remove("traceId"));
+
+// Built-in OpenAPI document at /openapi/v1.json (no Swagger UI).
+builder.Services.AddOpenApi();
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database");
@@ -39,6 +43,7 @@ builder.Services.AddAuthModule();
 
 var app = builder.Build();
 
+app.UseTraceIdHeader(); // first, so every response (including 500s) gets X-Trace-Id
 app.UseExceptionHandler();
 app.UseStatusCodePages(); // empty 4xx/5xx responses (e.g. 401 from JwtBearer) get a ProblemDetails body
 app.UseAuthentication();
@@ -47,6 +52,7 @@ app.UseRateLimiter();
 
 // Healthy -> 200, Unhealthy -> 503.
 app.MapHealthChecks("/api/health").AllowAnonymous();
+app.MapOpenApi().AllowAnonymous(); // /openapi/v1.json: describes the API surface only, no data
 app.MapAuthEndpoints();
 app.MapVehiclesEndpoints();
 app.MapAdminEndpoints();
