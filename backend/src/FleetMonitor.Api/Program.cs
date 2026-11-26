@@ -62,8 +62,22 @@ app.MapVehiclesEndpoints();
 app.MapAdminEndpoints();
 app.MapRealtimeEndpoints();
 
-await app.InitializeDatabaseAsync();
+// A startup failure must end the process with a non-zero exit code (restart policy, orchestrators),
+// not leave an unhandled exception: as PID 1 in a container without an init process, the runtime's
+// abort() is ignored by the kernel and the process spins at 100 % CPU instead of exiting.
+// (docker-compose.yml also runs the API with `init: true` for any other unhandled exception.)
+try
+{
+    await app.InitializeDatabaseAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogCritical(ex, "Database initialization failed; exiting");
+    return 1;
+}
+
 await app.RunAsync();
+return 0;
 
 // Makes the implicit Program class visible to WebApplicationFactory<Program> in the tests.
 public partial class Program;

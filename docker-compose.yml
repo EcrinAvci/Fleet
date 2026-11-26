@@ -19,6 +19,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
 
   mosquitto:
     image: eclipse-mosquitto:2.1.4-alpine
@@ -33,8 +34,12 @@ services:
       - mosquitto-data:/mosquitto/data
     ports:
       - "127.0.0.1:${MQTT_HOST_PORT:-1883}:1883"
+    restart: unless-stopped
 
   api:
+    # init: a tiny init process is PID 1 and dotnet its child. As PID 1 itself, a crashing .NET process
+    # spins at 100 % CPU instead of exiting (the kernel ignores its own SIGABRT), so restart never happens.
+    init: true
     build:
       context: ./backend
       dockerfile: src/FleetMonitor.Api/Dockerfile
@@ -56,6 +61,7 @@ services:
     restart: unless-stopped
 
   simulator:
+    init: true # same reason as the api
     build:
       context: ./simulator/FleetMonitor.Simulator
     depends_on:
