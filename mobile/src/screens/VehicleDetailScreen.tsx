@@ -6,7 +6,13 @@ import {
 } from '@maplibre/maplibre-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -29,7 +35,12 @@ import {
   StatusBadge,
 } from '../ui/vehicleUi';
 import { clockTime, relativeTime } from '../vehicles/format';
-import { boundsOf, trackFeatures } from '../vehicles/mapData';
+import {
+  appendLivePosition,
+  boundsOf,
+  TrackPoint,
+  trackFeatures,
+} from '../vehicles/mapData';
 import {
   isFull,
   Track,
@@ -181,7 +192,10 @@ function History({ vehicle, now }: { vehicle: Vehicle; now: number }) {
 
   return (
     <>
-      <Text style={[text.label, styles.section]}>TRACK · LAST 60 MIN</Text>
+      <Text style={[text.label, styles.section]}>
+        {/* The last 60 minutes when loaded, then growing live. */}
+        TRACK{track ? ` · SINCE ${clockTime(track.from, now)}` : ''}
+      </Text>
       <View style={[styles.card, styles.noPadding]}>
         {track ? (
           <TrackMap track={track} vehicle={vehicle} />
@@ -219,10 +233,11 @@ function History({ vehicle, now }: { vehicle: Vehicle; now: number }) {
 }
 
 function TrackMap({ track, vehicle }: { track: Track; vehicle: Vehicle }) {
-  const data = useMemo(
-    () => trackFeatures(track.points, vehicle),
-    [track.points, vehicle],
-  );
+  // The loaded track plus every live position received since (capped), so it grows while watched.
+  const [points, setPoints] = useState<readonly TrackPoint[]>(track.points);
+  useEffect(() => setPoints(track.points), [track]);
+  useEffect(() => setPoints(p => appendLivePosition(p, vehicle)), [vehicle]);
+  const data = useMemo(() => trackFeatures(points, vehicle), [points, vehicle]);
   // Framed once per loaded track (the key below remounts the camera when a new track arrives).
   const bounds = useMemo(
     () =>

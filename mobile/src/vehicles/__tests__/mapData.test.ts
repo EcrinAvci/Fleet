@@ -1,5 +1,6 @@
 import { statusColors } from '../../ui/theme';
 import {
+  appendLivePosition,
   boundsOf,
   markerColor,
   trackFeatures,
@@ -117,5 +118,59 @@ describe('trackFeatures', () => {
       vehicle({ lat: null, lon: null }),
     );
     expect(features).toEqual([]);
+  });
+});
+
+describe('appendLivePosition', () => {
+  const t = (s: number) =>
+    new Date(Date.UTC(2026, 10, 27, 10, 0, s)).toISOString();
+  const track = [
+    { recordedAt: t(0), lat: 1, lon: 1 },
+    { recordedAt: t(1), lat: 2, lon: 2 },
+  ];
+
+  it('appends a newer position', () => {
+    const next = appendLivePosition(
+      track,
+      vehicle({ lastTelemetryAt: t(2), lat: 3, lon: 3 }),
+    );
+    expect(next).toHaveLength(3);
+    expect(next[2]).toEqual({ recordedAt: t(2), lat: 3, lon: 3 });
+  });
+
+  it('adds nothing for the same or an older telemetry time, or without a position', () => {
+    expect(
+      appendLivePosition(
+        track,
+        vehicle({ lastTelemetryAt: t(1), lat: 9, lon: 9 }),
+      ),
+    ).toBe(track);
+    expect(
+      appendLivePosition(
+        track,
+        vehicle({ lastTelemetryAt: t(0), lat: 9, lon: 9 }),
+      ),
+    ).toBe(track);
+    expect(
+      appendLivePosition(
+        track,
+        vehicle({ lastTelemetryAt: t(5), lat: null, lon: null }),
+      ),
+    ).toBe(track);
+  });
+
+  it('starts an empty track', () => {
+    expect(
+      appendLivePosition([], vehicle({ lastTelemetryAt: t(0) })),
+    ).toHaveLength(1);
+  });
+
+  it('drops the oldest points beyond the cap', () => {
+    const next = appendLivePosition(
+      track,
+      vehicle({ lastTelemetryAt: t(2), lat: 3, lon: 3 }),
+      2,
+    );
+    expect(next.map(p => p.lat)).toEqual([2, 3]);
   });
 });

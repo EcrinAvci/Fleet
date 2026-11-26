@@ -88,3 +88,31 @@ export function trackFeatures(
   }
   return { type: 'FeatureCollection', features };
 }
+
+// Same limit as the API's track endpoint.
+export const MAX_TRACK_POINTS = 5_000;
+
+// While the detail screen is open, the track grows with the live position: the vehicle's current
+// position is appended if its telemetry is newer than the last point (late or repeated pushes add
+// nothing). Beyond `max` points the oldest are dropped. Returns the same array when nothing changes.
+export function appendLivePosition(
+  points: readonly TrackPoint[],
+  vehicle: Vehicle,
+  max = MAX_TRACK_POINTS,
+): readonly TrackPoint[] {
+  if (!hasPosition(vehicle) || vehicle.lastTelemetryAt === null) {
+    return points;
+  }
+  const last = points[points.length - 1];
+  if (
+    last &&
+    Date.parse(vehicle.lastTelemetryAt) <= Date.parse(last.recordedAt)
+  ) {
+    return points;
+  }
+  const next = [
+    ...points,
+    { recordedAt: vehicle.lastTelemetryAt, lat: vehicle.lat, lon: vehicle.lon },
+  ];
+  return next.length > max ? next.slice(next.length - max) : next;
+}

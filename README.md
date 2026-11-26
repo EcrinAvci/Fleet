@@ -245,8 +245,9 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
   is killed after the server has rotated the token but before the new one is saved in the Keychain, the next start
   sends the old token, and every session of that user ends (they simply log in again). The window is a few
   milliseconds. A grace period for the previous token would close it but weaken theft detection; we chose strict.
-- **The track on the detail screen is a snapshot.** It is loaded when the screen opens (and with "Refresh history");
-  the vehicle's current position on it is live, the line does not grow by itself.
+- **The detail track grows only while the screen is open.** It is loaded once (the last 60 minutes) and then
+  extended with every live position, up to 5,000 points (the API's limit); positions received while the screen was
+  closed come back with the next load.
 - **A role change keeps the old payload shape until the vehicle's next update** (the merge rule only accepts a
   higher `version`). In practice the next telemetry, about a second later, fixes it.
 
