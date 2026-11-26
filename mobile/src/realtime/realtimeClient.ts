@@ -47,7 +47,9 @@ export interface RealtimeOptions {
   checkSessionAfterFailures?: number;
 }
 
-export const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
+// Capped at 10 s: after the network comes back, the app is live again within about 10 s. While the
+// server is unreachable this costs one cheap attempt every 10 s, only while the app is in the foreground.
+export const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000];
 
 export function createRealtimeClient(options: RealtimeOptions) {
   const delays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
