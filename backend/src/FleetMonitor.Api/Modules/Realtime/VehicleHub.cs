@@ -20,7 +20,7 @@ public static class HubMessages
     public const string ConnectivityChanged = "ConnectivityChanged"; // ConnectivityChangedDto
 }
 
-public sealed record ConnectivityChangedDto(Guid VehicleId, Connectivity Connectivity, DateTime? LastSeenAt);
+public sealed record ConnectivityChangedDto(Guid VehicleId, Connectivity Connectivity, DateTime? LastSeenAt, long Version);
 
 // Sent after the connection has joined its groups: which fleets and which payload shape it will receive.
 public sealed record SubscribedDto(IReadOnlyList<FleetRef> Fleets, string Shape);

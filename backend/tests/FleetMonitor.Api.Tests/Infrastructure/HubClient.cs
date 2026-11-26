@@ -39,6 +39,21 @@ public sealed class HubClient : IAsyncDisposable
             })
             .Build());
 
+    // WebSockets through the TestServer, like the app: no negotiate request, token in the query string.
+    public static HubClient CreateWebSockets(ApiFactory factory, string accessToken) =>
+        new(new HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, "/hubs/vehicles"), o =>
+            {
+                o.Transports = HttpTransportType.WebSockets;
+                o.SkipNegotiation = true;
+                o.WebSocketFactory = async (context, ct) =>
+                {
+                    var uri = new UriBuilder(context.Uri) { Query = $"access_token={Uri.EscapeDataString(accessToken)}" }.Uri;
+                    return await factory.Server.CreateWebSocketClient().ConnectAsync(uri, ct);
+                };
+            })
+            .Build());
+
     // Connects and waits until the server has put the connection in its groups ("Subscribed").
     public static async Task<HubClient> ConnectAsync(ApiFactory factory, string accessToken)
     {

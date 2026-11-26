@@ -106,7 +106,8 @@ public sealed class IngestHandler(
                     .SetProperty(x => x.SpeedMps, t.SpeedMps)
                     .SetProperty(x => x.HeadingDeg, t.HeadingDeg)
                     .SetProperty(x => x.Extra, extra)
-                    .SetProperty(x => x.UpdatedAt, receivedAt), ct);
+                    .SetProperty(x => x.UpdatedAt, receivedAt)
+                    .SetProperty(x => x.Version, x => x.Version + 1), ct);
         }
         else
         {
@@ -116,7 +117,8 @@ public sealed class IngestHandler(
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.Connectivity, Connectivity.Online)
                     .SetProperty(x => x.LastSeenAt, receivedAt)
-                    .SetProperty(x => x.UpdatedAt, receivedAt), ct);
+                    .SetProperty(x => x.UpdatedAt, receivedAt)
+                    .SetProperty(x => x.Version, x => x.Version + 1), ct);
         }
 
         // 4. Events. Connectivity is a server fact (server time); a status change is a vehicle fact
@@ -127,6 +129,7 @@ public sealed class IngestHandler(
             db.VehicleEvents.Add(VehicleEvent.Create(vehicleId, VehicleEventType.StatusChanged, before.Status?.ToString(), t.Status.ToString(), occurredAt: t.Ts, receivedAt));
         await db.SaveChangesAsync(ct);
 
+        var version = await db.VehicleStates.Where(s => s.VehicleId == vehicleId).Select(s => s.Version).SingleAsync(ct);
         await transaction.CommitAsync(ct);
 
         // 5. After commit: hand over for broadcast.
@@ -134,7 +137,7 @@ public sealed class IngestHandler(
             await PublishSafelyAsync(() => publisher.PublishStateChangedAsync(new VehicleStateChanged(vehicleId, fleetId), ct));
         else if (cameOnline)
             await PublishSafelyAsync(() => publisher.PublishConnectivityChangedAsync(
-                new VehicleConnectivityChanged(vehicleId, fleetId, Connectivity.Online, receivedAt), ct));
+                new VehicleConnectivityChanged(vehicleId, fleetId, Connectivity.Online, receivedAt, version), ct));
 
         return new IngestResult(isNewer ? IngestOutcome.Stored : IngestOutcome.StoredLate);
     }
@@ -161,7 +164,8 @@ public sealed class IngestHandler(
             .Where(s => s.VehicleId == vehicleId && s.Connectivity == Connectivity.Online)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Connectivity, Connectivity.Offline)
-                .SetProperty(x => x.UpdatedAt, receivedAt), ct);
+                .SetProperty(x => x.UpdatedAt, receivedAt)
+                .SetProperty(x => x.Version, x => x.Version + 1), ct);
         if (changed == 0)
         {
             await transaction.RollbackAsync(ct);
@@ -170,11 +174,11 @@ public sealed class IngestHandler(
 
         db.VehicleEvents.Add(VehicleEvent.WentOffline(vehicleId, receivedAt));
         await db.SaveChangesAsync(ct);
-        var lastSeenAt = await db.VehicleStates.Where(s => s.VehicleId == vehicleId).Select(s => s.LastSeenAt).SingleAsync(ct);
+        var after = await db.VehicleStates.Where(s => s.VehicleId == vehicleId).Select(s => new { s.LastSeenAt, s.Version }).SingleAsync(ct);
         await transaction.CommitAsync(ct);
 
         await PublishSafelyAsync(() => publisher.PublishConnectivityChangedAsync(
-            new VehicleConnectivityChanged(vehicleId, fleetId, Connectivity.Offline, lastSeenAt), ct));
+            new VehicleConnectivityChanged(vehicleId, fleetId, Connectivity.Offline, after.LastSeenAt, after.Version), ct));
         return new IngestResult(IngestOutcome.WentOffline);
     }
 

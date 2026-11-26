@@ -424,6 +424,10 @@ namespace FleetMonitor.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
                     b.HasKey("VehicleId")
                         .HasName("pk_vehicle_states");
 

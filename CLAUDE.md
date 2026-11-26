@@ -86,7 +86,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 | `fleets` | `id`, `name` | |
 | `user_fleets` | `user_id`, `fleet_id` | PK on both. |
 | `vehicles` | `id` (uuid), `code` (unique, e.g. `DRN-IST-01`), `name`, `type` (`Drone`), `fleet_id`, `created_at` | `code` is used in MQTT topics. |
-| `vehicle_states` | `vehicle_id` (PK), `status`, `connectivity`, `last_seen_at` (server receive time), `last_telemetry_at` (vehicle time), `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `extra` (jsonb), `updated_at` | One row per vehicle: the latest state. |
+| `vehicle_states` | `vehicle_id` (PK), `status`, `connectivity`, `last_seen_at` (server receive time), `last_telemetry_at` (vehicle time), `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `extra` (jsonb), `updated_at`, `version` (bigint) | One row per vehicle: the latest state. **`version` is incremented by every write** to the row (ingest, Last Will, offline monitor), in the same statement / under the same row lock. It is the clients' merge key. |
 | `telemetry` | `id` (bigserial), `vehicle_id`, `seq`, `recorded_at`, `received_at`, `lat`, `lon`, `altitude_m`, `battery_pct`, `speed_mps`, `heading_deg`, `status`, `extra` (jsonb) | **Unique (`vehicle_id`, `seq`)** for idempotency. Index (`vehicle_id`, `recorded_at` desc). |
 | `vehicle_events` | `id`, `vehicle_id`, `type` (`StatusChanged`, `WentOffline`, `CameOnline`), `from_value`, `to_value`, `occurred_at`, `received_at` | Index (`vehicle_id`, `occurred_at` desc). `occurred_at`: **vehicle `ts` for `StatusChanged`** (a vehicle fact), **server time for `CameOnline`/`WentOffline`** (server facts). `received_at`: server processing time for every event. |
 | `refresh_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `created_at`, `revoked_at`, `replaced_by_id` | |
@@ -154,7 +154,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 
 - Hub: `/hubs/vehicles`. Token via `access_token` query string (configure `JwtBearerEvents.OnMessageReceived` for that path).
 - On connect, the server resolves the user's role and fleets via the **Access module** and adds the connection to `fleet:{fleetId}:summary` (Viewer) or `fleet:{fleetId}:full` (Operator, Admin). Admin joins all fleets.
-- Server → client: `VehicleUpdated(dto)` (summary or full DTO, matching the group) and `ConnectivityChanged({vehicleId, connectivity, lastSeenAt})`.
+- Server → client: `VehicleUpdated(dto)` (summary or full DTO, matching the group) and `ConnectivityChanged({vehicleId, connectivity, lastSeenAt, version})`. Both DTOs and `ConnectivityChanged` carry `version`.
 - **One shape for REST and realtime**: `VehicleUpdated` sends exactly the Phase 2 types `VehicleSummaryDto` (to `:summary` groups) and `VehicleFullDto` (to `:full` groups), built with the same `VehicleRow.ToSummary()` / `ToFull()` (`Modules/Vehicles/VehicleDtos.cs`). No separate realtime DTOs; the SignalR test asserts the Viewer payload has no full-telemetry keys, like the REST tests.
 - Set `CloseOnAuthenticationExpiration = true` so connections close when the access token expires; the client reconnects with a fresh token. Covered by a test.
 - `access_token` from the query string is accepted **only** for `/hubs/*` (REST requires the header). Query strings are not logged (`Microsoft.AspNetCore` log level `Warning`), so tokens do not end up in logs.
@@ -163,7 +163,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 
 ### Broadcasting (Phase 4)
 
-- `IVehicleChangePublisher` is implemented with `IHubContext<VehicleHub>`. **Publishing must never slow the ingest consumer noticeably**: `Publish*` only enqueues to a bounded in-memory queue (non-blocking; if full, log and drop); a single background sender loads the row (`SelectRows()`), builds both DTOs and sends them to the fleet's `:summary` and `:full` groups. Failures are logged, **never retried** (clients resync from REST on their next reconnect).
+- `IVehicleChangePublisher` is implemented with `IHubContext<VehicleHub>`. **Publishing must never slow the ingest consumer noticeably**: `Publish*` only enqueues to a bounded in-memory queue (non-blocking; if full, log and drop); a single background sender loads the row (`SelectRows()`), builds both DTOs and sends them to the fleet's `:summary` and `:full` groups. Failures are logged, **never retried** (clients resync from REST on their next reconnect). Each group send has a **2 s timeout** (`Realtime:BroadcastSendTimeoutMs`), so a client that stops reading cannot hold up the broadcasts queued behind it; on timeout, log and move on.
 - `ConnectivityChanged` goes to both groups of the fleet.
 
 ### Offline monitor (Phase 4)
@@ -194,7 +194,8 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Tabs: **Map** (markers coloured by status, grey when offline, tap → detail), **Vehicles** (list, filter by status/connectivity, relative "last seen"), **Profile** (user, role, fleets, logout).
 - Vehicle detail: summary fields for everyone. Operator/Admin also see full telemetry, the track as a polyline on a small map, and the event list. Hide what the role cannot see, but **the backend is the source of truth**.
 - Connection banner: `Live` / `Reconnecting…` / `Offline – data from 2 min ago`.
-- Data flow: on start and **on every SignalR (re)connect**, fetch the REST snapshot, then apply SignalR deltas. Fetch the snapshot when **`Subscribed`** arrives, not right after `start()` resolves: SignalR finishes the handshake before the server has joined the groups, so an update in that gap would otherwise be missed. Apply a delta only if its `lastTelemetryAt` is not older than the stored one. Keep this merge logic in a pure function so it is unit-tested.
+- Data flow: on start and **on every SignalR (re)connect**, fetch the REST snapshot, then apply SignalR deltas. Fetch the snapshot when **`Subscribed`** arrives, not right after `start()` resolves: SignalR finishes the handshake before the server has joined the groups, so an update in that gap would otherwise be missed.
+- **One merge rule, for snapshot rows and pushes alike: apply an incoming vehicle (or `ConnectivityChanged`) only if its `version` is greater than the stored one.** Not `lastTelemetryAt`: it does not change on connectivity events, so a snapshot read just before an offline transition could arrive after the `ConnectivityChanged` push and wrongly revert the vehicle to Online. A `ConnectivityChanged` updates only `connectivity`, `lastSeenAt` and `version`. Unknown vehicle ids in pushes are ignored (the next snapshot brings them). Keep this merge logic in a pure function so it is unit-tested.
 - **No data yet**: until a vehicle sends its first telemetry, `status`, position (`lat`/`lon`), battery and `lastTelemetryAt` are `null` (connectivity is `Offline`). The app must handle this everywhere (no marker on the map, "No data yet" in list and detail), never crash or show 0 / (0, 0).
 - SignalR handlers (`connection.on(...)`) must **not return a value** (use a block body): the JS client treats a returned value as a client result and logs an error. Messages: `Subscribed({fleets, shape})` once after the server joined the groups, then `VehicleUpdated` / `ConnectivityChanged`.
 - Auth: access token in memory, refresh token in keychain. One HTTP wrapper that refreshes once on 401, with **concurrent refreshes de-duplicated**. SignalR `accessTokenFactory` uses the same source.
@@ -213,7 +214,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Ingest: out-of-order message does not overwrite the latest state but is stored in history; duplicate `seq` ignored; invalid payload rejected; unknown vehicle ignored; status change writes an event. Test the ingest handler directly, not through a real broker.
 - Offline monitor: silent vehicle becomes `Offline` with an event; next message brings it back `Online`.
 
-**Mobile** (Jest): snapshot + delta merge (ordering, unknown vehicle, connectivity change); token refresh de-duplication.
+**Mobile** (Jest): snapshot + delta merge by `version` (older snapshot after a newer push is ignored, unknown vehicle, connectivity change); token refresh de-duplication.
 
 Command: `dotnet test backend/` and `cd mobile && npm test`.
 

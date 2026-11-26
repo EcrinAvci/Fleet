@@ -71,13 +71,14 @@ public sealed class OfflineMonitor(
             .Where(s => ids.Contains(s.VehicleId))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Connectivity, Connectivity.Offline)
-                .SetProperty(x => x.UpdatedAt, now), ct);
+                .SetProperty(x => x.UpdatedAt, now)
+                .SetProperty(x => x.Version, x => x.Version + 1), ct);
         db.VehicleEvents.AddRange(ids.Select(id => VehicleEvent.WentOffline(id, now)));
         await db.SaveChangesAsync(ct);
 
         var vehicles = await db.Vehicles.AsNoTracking()
             .Where(v => ids.Contains(v.Id))
-            .Select(v => new { v.Id, v.Code, v.FleetId })
+            .Select(v => new { v.Id, v.Code, v.FleetId, v.State!.Version })
             .ToDictionaryAsync(v => v.Id, ct);
 
         await transaction.CommitAsync(ct);
@@ -88,7 +89,8 @@ public sealed class OfflineMonitor(
         foreach (var state in silent)
         {
             await publisher.PublishConnectivityChangedAsync(
-                new VehicleConnectivityChanged(state.VehicleId, vehicles[state.VehicleId].FleetId, Connectivity.Offline, state.LastSeenAt), ct);
+                new VehicleConnectivityChanged(
+                    state.VehicleId, vehicles[state.VehicleId].FleetId, Connectivity.Offline, state.LastSeenAt, vehicles[state.VehicleId].Version), ct);
         }
         return silent.Count;
     }

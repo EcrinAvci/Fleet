@@ -75,17 +75,40 @@ public class VehicleHubTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Last_Will_is_pushed_as_ConnectivityChanged()
+    public async Task Last_Will_is_pushed_as_ConnectivityChanged_with_a_higher_version()
     {
         var ankara = await api.CreateTestVehicleAsync("Ankara");
-        await TestIngest.TelemetryAsync(Factory, ankara.Code); // Online first
         await using var viewer = await ConnectAsync(Personas.ViewerAnkara);
+        await TestIngest.TelemetryAsync(Factory, ankara.Code); // Online
+        var updated = await HubClient.WaitForAsync(viewer.VehicleUpdates, e => IdOf(e) == ankara.Id, "VehicleUpdated");
 
         await TestIngest.LastWillAsync(Factory, ankara.Code);
 
         var change = await HubClient.WaitForAsync(viewer.ConnectivityChanges, e => e.GetProperty("vehicleId").GetGuid() == ankara.Id, "ConnectivityChanged");
         Assert.Equal("Offline", change.GetProperty("connectivity").GetString());
         Assert.Equal(JsonValueKind.String, change.GetProperty("lastSeenAt").ValueKind);
+        // The push supersedes the earlier update even though lastTelemetryAt did not change ...
+        Assert.True(change.GetProperty("version").GetInt64() > updated.GetProperty("version").GetInt64());
+        // ... and a REST snapshot read now has the same version, so "apply if newer" never reverts it.
+        using var rest = await api.ClientForAsync(Personas.ViewerAnkara);
+        var snapshot = await (await rest.GetAsync($"/api/vehicles/{ankara.Id}")).ReadJsonAsync();
+        Assert.Equal(change.GetProperty("version").GetInt64(), snapshot.GetProperty("version").GetInt64());
+    }
+
+    [Fact]
+    public async Task Works_over_WebSockets_with_the_token_in_the_query_string()
+    {
+        // The app uses WebSockets, where the token can only travel in the query string.
+        var ankara = await api.CreateTestVehicleAsync("Ankara");
+        var token = TestJwt.Create(await api.GetUserIdAsync(Personas.ViewerAnkara));
+        await using var viewer = HubClient.CreateWebSockets(Factory, token);
+        await viewer.Connection.StartAsync();
+        await viewer.WaitForSubscribedAsync();
+
+        await TestIngest.TelemetryAsync(Factory, ankara.Code);
+
+        var update = await HubClient.WaitForAsync(viewer.VehicleUpdates, e => IdOf(e) == ankara.Id, "the Ankara update over WebSockets");
+        JsonAssert.HasNoFullTelemetryKeys(update);
     }
 
     [Theory]

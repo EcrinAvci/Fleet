@@ -270,6 +270,41 @@ public class IngestHandlerTests(ApiFixture api) : IAsyncLifetime
         Assert.Contains(id, _publisher.VehiclesVisibleAtPublishTime);
     }
 
+    // ---- version ----
+
+    [Fact]
+    public async Task Every_write_increments_the_version_and_no_ops_do_not()
+    {
+        var (id, code) = await api.CreateTestVehicleAsync("Istanbul");
+        async Task<long> VersionAsync() => (await LoadAsync(id)).State.Version;
+        Assert.Equal(0, await VersionAsync());
+
+        await SendAsync(code, "telemetry", Telemetry(2, T0.AddSeconds(10)));        // newer
+        Assert.Equal(1, await VersionAsync());
+        await SendAsync(code, "telemetry", Telemetry(1, T0));                       // late: last_seen_at changes
+        Assert.Equal(2, await VersionAsync());
+        await SendAsync(code, "telemetry", Telemetry(1, T0));                       // duplicate: no-op
+        Assert.Equal(2, await VersionAsync());
+        await SendAsync(code, "connection", """{"state":"offline"}""");          // Last Will
+        Assert.Equal(3, await VersionAsync());
+        await SendAsync(code, "connection", """{"state":"offline"}""");          // already offline: no-op
+        Assert.Equal(3, await VersionAsync());
+        await SendAsync(code, "telemetry", Telemetry(3, T0.AddSeconds(20), lat: 95)); // rejected: no-op
+        Assert.Equal(3, await VersionAsync());
+    }
+
+    [Fact]
+    public async Task ConnectivityChanged_carries_the_version_after_the_change()
+    {
+        var (id, code) = await api.CreateTestVehicleAsync("Istanbul");
+        await SendAsync(code, "telemetry", Telemetry(1, T0));
+
+        await SendAsync(code, "connection", """{"state":"offline"}""");
+
+        var change = Assert.Single(_publisher.ConnectivityChanges, c => c.VehicleId == id);
+        Assert.Equal((await LoadAsync(id)).State.Version, change.Version);
+    }
+
     // ---- connection topic ----
 
     [Fact]

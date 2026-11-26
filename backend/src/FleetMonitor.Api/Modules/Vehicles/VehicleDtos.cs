@@ -21,7 +21,8 @@ public sealed record VehicleSummaryDto(
     double? Lon,
     double? BatteryPct,
     DateTime? LastSeenAt,
-    DateTime? LastTelemetryAt); // clients use it to drop stale realtime updates
+    DateTime? LastTelemetryAt,
+    long Version); // clients apply a snapshot or push only if its version is higher than the one they have
 
 // Operator, Admin: summary fields + altitude, speed, heading, extra.
 public sealed record VehicleFullDto(
@@ -38,6 +39,7 @@ public sealed record VehicleFullDto(
     double? BatteryPct,
     DateTime? LastSeenAt,
     DateTime? LastTelemetryAt,
+    long Version,
     double? AltitudeM,
     double? SpeedMps,
     double? HeadingDeg,
@@ -61,13 +63,14 @@ public sealed record VehicleRow(
     double? HeadingDeg,
     JsonDocument? Extra,
     DateTime? LastSeenAt,
-    DateTime? LastTelemetryAt)
+    DateTime? LastTelemetryAt,
+    long Version)
 {
     public VehicleSummaryDto ToSummary() =>
-        new(Id, Code, Name, Type, FleetId, FleetName, Status, Connectivity, Lat, Lon, BatteryPct, LastSeenAt, LastTelemetryAt);
+        new(Id, Code, Name, Type, FleetId, FleetName, Status, Connectivity, Lat, Lon, BatteryPct, LastSeenAt, LastTelemetryAt, Version);
 
     public VehicleFullDto ToFull() =>
-        new(Id, Code, Name, Type, FleetId, FleetName, Status, Connectivity, Lat, Lon, BatteryPct, LastSeenAt, LastTelemetryAt,
+        new(Id, Code, Name, Type, FleetId, FleetName, Status, Connectivity, Lat, Lon, BatteryPct, LastSeenAt, LastTelemetryAt, Version,
             AltitudeM, SpeedMps, HeadingDeg, Extra?.RootElement);
 }
 
@@ -79,7 +82,7 @@ public static class VehicleQueries
             v.Id, v.Code, v.Name, v.Type, v.FleetId, v.Fleet!.Name,
             v.State!.Status, v.State.Connectivity,
             v.State.Lat, v.State.Lon, v.State.AltitudeM, v.State.BatteryPct, v.State.SpeedMps, v.State.HeadingDeg,
-            v.State.Extra, v.State.LastSeenAt, v.State.LastTelemetryAt));
+            v.State.Extra, v.State.LastSeenAt, v.State.LastTelemetryAt, v.State.Version));
 }
 
 public sealed record TrackPointDto(

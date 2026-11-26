@@ -22,6 +22,8 @@ public sealed class VehicleBroadcaster(
     IOptions<RealtimeOptions> options,
     ILogger<VehicleBroadcaster> logger) : BackgroundService, IVehicleChangePublisher
 {
+    private readonly TimeSpan _sendTimeout = TimeSpan.FromMilliseconds(options.Value.BroadcastSendTimeoutMs);
+
     private readonly Channel<object> _queue = Channel.CreateBounded<object>(
         new BoundedChannelOptions(options.Value.BroadcastQueueCapacity) { SingleReader = true });
 
@@ -70,18 +72,35 @@ public sealed class VehicleBroadcaster(
                 if (row is null)
                     return; // deleted in the meantime
 
-                await hub.Clients.Group(VehicleGroups.Summary(row.FleetId)).SendAsync(HubMessages.VehicleUpdated, row.ToSummary(), ct);
-                await hub.Clients.Group(VehicleGroups.Full(row.FleetId)).SendAsync(HubMessages.VehicleUpdated, row.ToFull(), ct);
+                await SendWithTimeoutAsync(hub.Clients.Group(VehicleGroups.Summary(row.FleetId)), HubMessages.VehicleUpdated, row.ToSummary(), ct);
+                await SendWithTimeoutAsync(hub.Clients.Group(VehicleGroups.Full(row.FleetId)), HubMessages.VehicleUpdated, row.ToFull(), ct);
                 break;
             }
             case VehicleConnectivityChanged connectivity:
             {
-                var dto = new ConnectivityChangedDto(connectivity.VehicleId, connectivity.Connectivity, connectivity.LastSeenAt);
-                await hub.Clients
-                    .Groups(VehicleGroups.Summary(connectivity.FleetId), VehicleGroups.Full(connectivity.FleetId))
-                    .SendAsync(HubMessages.ConnectivityChanged, dto, ct);
+                var dto = new ConnectivityChangedDto(connectivity.VehicleId, connectivity.Connectivity, connectivity.LastSeenAt, connectivity.Version);
+                await SendWithTimeoutAsync(
+                    hub.Clients.Groups(VehicleGroups.Summary(connectivity.FleetId), VehicleGroups.Full(connectivity.FleetId)),
+                    HubMessages.ConnectivityChanged, dto, ct);
                 break;
             }
+        }
+    }
+
+    // Healthy connections receive the message immediately; only a connection that has stopped reading
+    // keeps the send waiting. After the timeout we stop waiting for it and move on to the next broadcast.
+    // That client has missed an update and resyncs from REST on its next reconnect.
+    private async Task SendWithTimeoutAsync(IClientProxy target, string method, object payload, CancellationToken stoppingToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        timeout.CancelAfter(_sendTimeout);
+        try
+        {
+            await target.SendAsync(method, payload, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Sending {Method} took longer than {Timeout} ms (a client is not reading); moving on", method, _sendTimeout.TotalMilliseconds);
         }
     }
 }

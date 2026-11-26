@@ -28,7 +28,7 @@ public class VehicleBroadcasterTests(ApiFixture api) : IAsyncLifetime
         // 1,000 changes into a queue of 10: the ingest consumer must never be held up by broadcasting.
         var tasks = Enumerable.Range(0, 1_000)
             .Select(_ => publisher.PublishConnectivityChangedAsync(
-                new VehicleConnectivityChanged(Guid.NewGuid(), fleet, Connectivity.Offline, DateTime.UtcNow), CancellationToken.None))
+                new VehicleConnectivityChanged(Guid.NewGuid(), fleet, Connectivity.Offline, DateTime.UtcNow, Version: 1), CancellationToken.None))
             .ToList();
 
         Assert.All(tasks, t => Assert.True(t.IsCompletedSuccessfully)); // returned synchronously, no exception

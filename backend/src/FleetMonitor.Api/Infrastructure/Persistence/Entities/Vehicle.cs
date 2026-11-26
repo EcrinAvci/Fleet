@@ -42,5 +42,11 @@ public class VehicleState
     public JsonDocument? Extra { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    // Incremented by every write to this row (ingest, Last Will, offline monitor), always inside the
+    // same statement / row lock. Clients keep the highest version they have seen and ignore anything
+    // older, for REST snapshots and pushes alike. lastTelemetryAt cannot do this: it does not change
+    // when only the connectivity changes.
+    public long Version { get; set; }
+
     public Vehicle? Vehicle { get; set; }
 }

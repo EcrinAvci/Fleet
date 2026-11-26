@@ -35,6 +35,7 @@ public class VehicleDetailTests(ApiFixture api)
         var dto = await response.ReadJsonAsync();
         Assert.Equal(76, dto.GetProperty("batteryPct").GetDouble());
         Assert.True(dto.TryGetProperty("lastTelemetryAt", out _));
+        Assert.True(dto.TryGetProperty("version", out _)); // the merge key is in the summary shape too
         JsonAssert.HasNoFullTelemetryKeys(dto);
     }
 

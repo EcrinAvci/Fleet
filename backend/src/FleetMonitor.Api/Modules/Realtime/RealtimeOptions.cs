@@ -18,4 +18,8 @@ public sealed class RealtimeOptions
     // Pending broadcasts. Only fills if SignalR sends stall for a long time; then updates are dropped
     // (clients resync from REST on reconnect) rather than slowing down ingest.
     [Range(1, 1_000_000)] public int BroadcastQueueCapacity { get; set; } = 10_000;
+
+    // Upper bound for one group send. A client whose connection has stopped reading would otherwise make
+    // the send wait, and with it every broadcast queued behind it.
+    [Range(100, 60_000)] public int BroadcastSendTimeoutMs { get; set; } = 2_000;
 }

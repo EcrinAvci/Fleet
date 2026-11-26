@@ -108,6 +108,7 @@ public class VehicleListTests(ApiFixture api)
         var dto = await (await client.GetAsync($"/api/vehicles/{vehicle}")).ReadJsonAsync();
 
         Assert.Equal("Offline", dto.GetProperty("connectivity").GetString());
+        Assert.Equal(0, dto.GetProperty("version").GetInt64());
         foreach (var key in new[] { "status", "lat", "lon", "batteryPct", "lastSeenAt", "lastTelemetryAt" })
             Assert.Equal(JsonValueKind.Null, dto.GetProperty(key).ValueKind);
     }

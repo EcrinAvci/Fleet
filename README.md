@@ -164,8 +164,9 @@ All endpoints need `Authorization: Bearer <accessToken>`. Errors are `applicatio
 
 For a single vehicle the order is: not visible gives **404**, visible but role too low gives **403**.
 
-- **Summary** (Viewer): `id, code, name, type, fleetId, fleetName, status, connectivity, lat, lon, batteryPct, lastSeenAt, lastTelemetryAt`
+- **Summary** (Viewer): `id, code, name, type, fleetId, fleetName, status, connectivity, lat, lon, batteryPct, lastSeenAt, lastTelemetryAt, version`
 - **Full** (Operator, Admin): summary + `altitudeM, speedMps, headingDeg, extra`. A Viewer's JSON does not contain these keys at all.
+- `version` increases with every change to the vehicle's state (telemetry, Last Will, offline monitor). Clients keep the highest version they have seen per vehicle and ignore anything older, whether it comes from REST or SignalR.
 - Before a vehicle's first telemetry, `status`, `lat`, `lon`, `batteryPct`, `lastSeenAt`, `lastTelemetryAt` are `null`.
 
 ## Realtime (SignalR)
@@ -178,7 +179,7 @@ only, REST needs the `Authorization` header.
 | --- | --- | --- |
 | `Subscribed` | `{fleets: [{id, name}], shape: "summary" \| "full"}` | Once, after the server has put the connection in its groups |
 | `VehicleUpdated` | Exactly the REST vehicle DTO: summary for Viewers, full for Operators/Admins | Newer telemetry was applied |
-| `ConnectivityChanged` | `{vehicleId, connectivity, lastSeenAt}` | Last Will, offline monitor, or a vehicle coming back online with an old message |
+| `ConnectivityChanged` | `{vehicleId, connectivity, lastSeenAt, version}` | Last Will, offline monitor, or a vehicle coming back online with an old message |
 
 - **The server decides the groups** (`fleet:{id}:summary` / `fleet:{id}:full`) from the database through the Access
   module. The hub has no client-callable methods.
@@ -188,8 +189,9 @@ only, REST needs the `Authorization` header.
   token.
 - **Offline detection**: immediately on a Last Will, and by a background check every 10 s that marks vehicles silent for
   more than 60 s as `Offline` (`Realtime__OfflineCheckIntervalSeconds`, `Realtime__OfflineAfterSeconds`).
-- Broadcasting runs on its own queue, so slow clients never slow down ingest. A missed update is not retried; clients
-  fetch the REST snapshot on every (re)connect and then apply updates.
+- Broadcasting runs on its own queue, so slow clients never slow down ingest. Each send waits at most 2 s for a client
+  that has stopped reading, then moves on. A missed update is not retried; clients fetch the REST snapshot on every
+  (re)connect and then apply updates.
 
 ## Mobile app
 

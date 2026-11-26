@@ -70,6 +70,19 @@ public class OfflineMonitorTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Marking_offline_increments_the_version()
+    {
+        var silent = await OnlineVehicleLastSeenAsync(TimeSpan.FromMinutes(5));
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await db.VehicleStates.Where(s => s.VehicleId == silent).Select(s => s.Version).SingleAsync();
+
+        await RunMonitorAsync();
+
+        Assert.Equal(before + 1, await db.VehicleStates.Where(s => s.VehicleId == silent).Select(s => s.Version).SingleAsync());
+    }
+
+    [Fact]
     public async Task Running_again_writes_no_second_event()
     {
         var silent = await OnlineVehicleLastSeenAsync(TimeSpan.FromMinutes(5));
