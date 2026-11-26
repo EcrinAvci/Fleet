@@ -191,7 +191,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 ## Mobile app
 
 - Login screen: **server URL** field (remembered in AsyncStorage), email, password. No backend address built into the APK.
-- **Versions (5a)**: React Native **0.87.1** (New Architecture, the only option since 0.82), React Navigation 7 (native-stack), react-native-screens 4.30.1 (needs RN ≥ 0.84), safe-area-context 5.11.1, react-native-keychain 11.0.0 (needs RN ≥ 0.82 + New Arch), async-storage 3.1.1, @maplibre/maplibre-react-native 11.5.1 (New Arch only), zustand 5.1.0. All pinned exactly. Only `arm64-v8a` is built.
+- **Versions (5a)**: React Native **0.87.1** (New Architecture, the only option since 0.82), React Navigation 7 (native-stack), react-native-screens 4.30.1 (needs RN ≥ 0.84), safe-area-context 5.11.1, react-native-keychain 11.0.0 (needs RN ≥ 0.82 + New Arch), async-storage 3.1.1, @maplibre/maplibre-react-native 11.5.1 (New Arch only), zustand 5.1.0. All pinned exactly. ABIs: `arm64-v8a` and `x86_64`.
 - Tabs: **Map** (markers coloured by status, grey when offline, tap → detail), **Vehicles** (list, filter by status/connectivity, relative "last seen"), **Profile** (user, role, fleets, logout).
 - Vehicle detail: summary fields for everyone. Operator/Admin also see full telemetry, the track as a polyline on a small map, and the event list. Hide what the role cannot see, but **the backend is the source of truth**.
 - Connection banner: `Live` / `Reconnecting…` / `Offline – data from 2 min ago`.

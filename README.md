@@ -231,7 +231,18 @@ npm start            # terminal 1: Metro
 npm run android      # terminal 2
 ```
 
-Only `arm64-v8a` is built (every current phone). For an x86_64 emulator add `-PreactNativeArchitectures=x86_64`.
+The APK contains `arm64-v8a` (every current phone, emulators on Apple Silicon) and `x86_64` (emulators on Intel/AMD)
+and is about **64 MB** (5a: 66.9 MB). A phone-only build is about 37 MB: `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+
+On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host machine).
+
+## Known limitations
+
+- **Strict refresh-token reuse detection can log a user out everywhere.** The backend treats a second use of a
+  rotated refresh token as theft and revokes all of that user's tokens. The price of that strictness: if the app
+  is killed after the server has rotated the token but before the new one is saved in the Keychain, the next start
+  sends the old token, and every session of that user ends (they simply log in again). The window is a few
+  milliseconds. A grace period for the previous token would close it but weaken theft detection; we chose strict.
 
 ## Troubleshooting
 
