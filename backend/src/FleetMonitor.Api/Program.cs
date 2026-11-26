@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using FleetMonitor.Api.Infrastructure.Persistence;
 using FleetMonitor.Api.Modules.Access;
+using FleetMonitor.Api.Modules.Admin;
 using FleetMonitor.Api.Modules.Auth;
+using FleetMonitor.Api.Modules.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +25,10 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 
 // Errors are returned as RFC 7807 ProblemDetails. Stack traces only appear in Development
 // (WebApplication enables the developer exception page there by default).
-builder.Services.AddProblemDetails();
+// The per-request traceId is removed from the body so that equal errors have byte-identical bodies
+// (a 404 for an invisible vehicle must look exactly like one for a vehicle that does not exist).
+// The trace id is still in the server logs.
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx => ctx.ProblemDetails.Extensions.Remove("traceId"));
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database");
@@ -43,6 +48,8 @@ app.UseRateLimiter();
 // Healthy -> 200, Unhealthy -> 503.
 app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapVehiclesEndpoints();
+app.MapAdminEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

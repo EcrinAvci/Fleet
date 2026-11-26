@@ -4,7 +4,7 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
-> Status: Phase 1 (persistence and auth). Sections marked _TODO_ are filled in by later phases.
+> Status: Phase 2 (access and REST). Sections marked _TODO_ are filled in by later phases.
 
 ## Architecture (short)
 
@@ -112,6 +112,27 @@ the `role` claim in the JWT is informational only.
 **Rate limit caveat (Docker NAT):** the limit is per client IP as seen by the API. With Docker Desktop port
 forwarding, requests from different phones can arrive from the same internal IP and share one budget. In a real
 deployment behind a reverse proxy, the proxy's `X-Forwarded-For` would have to be trusted (not done here).
+
+## REST API
+
+All endpoints need `Authorization: Bearer <accessToken>`. Errors are `application/problem+json`.
+
+| Endpoint | Viewer | Operator | Admin | Notes |
+| --- | --- | --- | --- | --- |
+| `GET /api/fleets` | own fleets | own fleets | all | `[{id, name}]` |
+| `GET /api/vehicles?fleetId=&status=&connectivity=` | summary | full | full, all fleets | Sorted by code. Unknown/invisible `fleetId` gives `[]`. Bad `status`/`connectivity` gives 400. |
+| `GET /api/vehicles/{id}` | summary | full | full | 404 if the vehicle does not exist **or** is not visible (identical bodies). |
+| `GET /api/vehicles/{id}/track?from=&to=` | 403 | ✓ | ✓ | ISO 8601. Default: last 60 min. Max window 24 h (else 400). At most 5,000 points; if more, the **newest** 5,000, ascending, `truncated: true`. |
+| `GET /api/vehicles/{id}/events?limit=` | 403 | ✓ | ✓ | Newest first. `limit` 1–200, default 50. |
+| `GET /api/admin/users` | 403 | 403 | ✓ | Users with role, assigned fleets, `lockedOut`. |
+| `PUT /api/admin/users/{id}/fleets` | 403 | 403 | ✓ | `{fleetIds: [...]}` replaces the assignments; applies on the user's next request. |
+| `POST /api/admin/vehicles` | 403 | 403 | ✓ | `{code, name, fleetId}`. Code `^[A-Z0-9-]{3,32}$` (used in MQTT topics). 409 if the code exists. Starts `Offline`, no data. |
+
+For a single vehicle the order is: not visible gives **404**, visible but role too low gives **403**.
+
+- **Summary** (Viewer): `id, code, name, type, fleetId, fleetName, status, connectivity, lat, lon, batteryPct, lastSeenAt, lastTelemetryAt`
+- **Full** (Operator, Admin): summary + `altitudeM, speedMps, headingDeg, extra`. A Viewer's JSON does not contain these keys at all.
+- Before a vehicle's first telemetry, `status`, `lat`, `lon`, `batteryPct`, `lastSeenAt`, `lastTelemetryAt` are `null`.
 
 ## Mobile app
 

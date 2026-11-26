@@ -19,6 +19,9 @@ public sealed class AccessService(AppDbContext db) : IAccessService
         return access;
     }
 
+    public Task<bool> CanSeeVehicleAsync(UserAccess access, Guid vehicleId, CancellationToken ct = default) =>
+        db.Vehicles.VisibleTo(access).AnyAsync(v => v.Id == vehicleId, ct);
+
     private async Task<UserAccess?> LoadAsync(Guid userId, CancellationToken ct)
     {
         var role = await (

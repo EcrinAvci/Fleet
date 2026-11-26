@@ -145,6 +145,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Hub: `/hubs/vehicles`. Token via `access_token` query string (configure `JwtBearerEvents.OnMessageReceived` for that path).
 - On connect, the server resolves the user's role and fleets via the **Access module** and adds the connection to `fleet:{fleetId}:summary` (Viewer) or `fleet:{fleetId}:full` (Operator, Admin). Admin joins all fleets.
 - Server → client: `VehicleUpdated(dto)` (summary or full DTO, matching the group) and `ConnectivityChanged({vehicleId, connectivity, lastSeenAt})`.
+- **One shape for REST and realtime**: `VehicleUpdated` sends exactly the Phase 2 types `VehicleSummaryDto` (to `:summary` groups) and `VehicleFullDto` (to `:full` groups), built with the same `VehicleRow.ToSummary()` / `ToFull()` (`Modules/Vehicles/VehicleDtos.cs`). No separate realtime DTOs; the SignalR test asserts the Viewer payload has no full-telemetry keys, like the REST tests.
 - Set `CloseOnAuthenticationExpiration = true` so connections close when the access token expires; the client reconnects with a fresh token.
 - Known limitation (document, don't solve): a fleet-assignment change applies to an open connection on its next reconnect.
 
