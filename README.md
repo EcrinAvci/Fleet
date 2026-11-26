@@ -70,9 +70,10 @@ export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fleetmonit
 export Jwt__SigningKey="local-dev-signing-key-at-least-32-characters" Seed__Enabled=true
 dotnet run --project backend/src/FleetMonitor.Api
 
-# New migration (the connection string only has to be set, it is not used):
+# New migration. The connection string only has to be set; port 1 makes sure EF cannot reach a real database.
 dotnet tool restore
-dotnet ef migrations add <Name> --project backend/src/FleetMonitor.Api --output-dir Infrastructure/Persistence/Migrations
+ConnectionStrings__Postgres="Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x" \
+  dotnet ef migrations add <Name> --project backend/src/FleetMonitor.Api --output-dir Infrastructure/Persistence/Migrations
 ```
 
 ## Seed users (demo only, `Seed__Enabled=true`)

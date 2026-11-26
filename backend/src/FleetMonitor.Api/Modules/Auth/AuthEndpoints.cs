@@ -25,6 +25,17 @@ public static class AuthEndpoints
     private static ProblemHttpResult InvalidCredentials() =>
         TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password.");
 
+    // Hash of a random password, created on first use with the same hasher (same algorithm and
+    // iteration count) as real users. Verifying against it costs the same as a real check and always fails.
+    private static string? _dummyPasswordHash;
+    private static readonly AppUser DummyUser = new() { DisplayName = "" };
+
+    private static void VerifyDummyPassword(IPasswordHasher<AppUser> hasher, string password)
+    {
+        _dummyPasswordHash ??= hasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
+        hasher.VerifyHashedPassword(DummyUser, _dummyPasswordHash, password);
+    }
+
     private static ProblemHttpResult InvalidRefreshToken() =>
         TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid or expired refresh token.");
 
@@ -32,6 +43,7 @@ public static class AuthEndpoints
         LoginRequest request,
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn,
+        IPasswordHasher<AppUser> passwordHasher,
         IAccessService access,
         AccessTokenService accessTokens,
         RefreshTokenService refreshTokens,
@@ -44,20 +56,30 @@ public static class AuthEndpoints
                 ["credentials"] = ["Email and password are required."],
             });
 
+        // Every failure path below verifies exactly one password hash, so the response time does not
+        // reveal whether the email exists or the account is locked.
         var user = await users.FindByEmailAsync(request.Email);
         if (user is null)
-            return InvalidCredentials();
-
-        // Counts failures and locks the account after 5 (IdentityOptions.Lockout).
-        // While locked out the password is not even checked.
-        var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-        if (!result.Succeeded)
         {
-            if (result.IsLockedOut)
-                loggerFactory.CreateLogger("Auth").LogWarning("Login rejected for locked-out user {UserId}", user.Id);
+            VerifyDummyPassword(passwordHasher, request.Password);
             return InvalidCredentials();
         }
 
+        // Checked here rather than through the sign-in result: Identity skips the password
+        // check for locked-out accounts, which would make them answer faster.
+        if (await users.IsLockedOutAsync(user))
+        {
+            VerifyDummyPassword(passwordHasher, request.Password);
+            loggerFactory.CreateLogger("Auth").LogWarning("Login rejected for locked-out user {UserId}", user.Id);
+            return InvalidCredentials();
+        }
+
+        // Verifies the password, counts failures and locks the account after 5 (IdentityOptions.Lockout).
+        var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (!result.Succeeded)
+            return InvalidCredentials();
+
+        // A user without a role has already paid for the real password check above.
         var userAccess = await access.GetUserAccessAsync(user.Id, ct);
         if (userAccess is null)
             return InvalidCredentials();

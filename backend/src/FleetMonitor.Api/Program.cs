@@ -12,7 +12,8 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
     var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("Postgres")
         ?? throw new InvalidOperationException("Connection string 'Postgres' is not configured.");
-    options.UseNpgsql(connectionString);
+    options.UseNpgsql(connectionString)
+        .UseSnakeCaseNamingConvention(); // LastSeenAt -> last_seen_at (EFCore.NamingConventions)
 });
 
 builder.Services.AddSingleton(TimeProvider.System);

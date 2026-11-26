@@ -106,7 +106,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne<RefreshToken>().WithMany().HasForeignKey(t => t.ReplacedById).OnDelete(DeleteBehavior.SetNull);
         });
 
-        // Columns, keys and indexes in snake_case to match the table names (and keep raw SQL in Ingest readable).
-        SnakeCaseNaming.Apply(builder);
+        // Columns, keys and indexes are snake_case via UseSnakeCaseNamingConvention() in Program.cs,
+        // matching the table names above and keeping raw SQL in Ingest readable.
     }
 }

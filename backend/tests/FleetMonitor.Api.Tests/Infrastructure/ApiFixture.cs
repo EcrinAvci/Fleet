@@ -38,16 +38,18 @@ public sealed class ApiFixture : IAsyncLifetime
     public AsyncServiceScope CreateScope() => Factory.Services.CreateAsyncScope();
 
     // A fresh user per test keeps tests independent when they lock accounts or revoke tokens.
-    public async Task<AppUser> CreateUserAsync(string role, params string[] fleetNames)
+    // role null = a user without any role (password Demo123!).
+    public async Task<AppUser> CreateUserAsync(string? role, params string[] fleetNames)
     {
         await using var scope = CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var email = $"{role.ToLowerInvariant()}-{Guid.NewGuid():N}@test.local";
+        var email = $"{role?.ToLowerInvariant() ?? "norole"}-{Guid.NewGuid():N}@test.local";
         var user = new AppUser { Id = Guid.CreateVersion7(), UserName = email, Email = email, DisplayName = $"Test {role}" };
         Assert.True((await users.CreateAsync(user, SeedData.DemoPassword)).Succeeded);
-        Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+        if (role is not null)
+            Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
 
         var fleetIds = await db.Fleets.Where(f => fleetNames.Contains(f.Name)).Select(f => f.Id).ToListAsync();
         db.UserFleets.AddRange(fleetIds.Select(id => new UserFleet { UserId = user.Id, FleetId = id }));

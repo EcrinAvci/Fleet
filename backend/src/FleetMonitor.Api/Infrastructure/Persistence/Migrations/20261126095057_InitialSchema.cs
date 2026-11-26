@@ -356,7 +356,7 @@ namespace FleetMonitor.Api.Infrastructure.Persistence.Migrations
                 column: "role_id");
 
             migrationBuilder.CreateIndex(
-                name: "role_name_index",
+                name: "RoleNameIndex",
                 table: "roles",
                 column: "normalized_name",
                 unique: true);
@@ -394,12 +394,12 @@ namespace FleetMonitor.Api.Infrastructure.Persistence.Migrations
                 column: "role_id");
 
             migrationBuilder.CreateIndex(
-                name: "email_index",
+                name: "EmailIndex",
                 table: "users",
                 column: "normalized_email");
 
             migrationBuilder.CreateIndex(
-                name: "user_name_index",
+                name: "UserNameIndex",
                 table: "users",
                 column: "normalized_user_name",
                 unique: true);

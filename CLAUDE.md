@@ -173,7 +173,9 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 - Vehicle detail: summary fields for everyone. Operator/Admin also see full telemetry, the track as a polyline on a small map, and the event list. Hide what the role cannot see, but **the backend is the source of truth**.
 - Connection banner: `Live` / `Reconnecting…` / `Offline – data from 2 min ago`.
 - Data flow: on start and **on every SignalR (re)connect**, fetch the REST snapshot, then apply SignalR deltas. Apply a delta only if its `lastTelemetryAt` is not older than the stored one. Keep this merge logic in a pure function so it is unit-tested.
+- **No data yet**: until a vehicle sends its first telemetry, `status`, position (`lat`/`lon`), battery and `lastTelemetryAt` are `null` (connectivity is `Offline`). The app must handle this everywhere (no marker on the map, "No data yet" in list and detail), never crash or show 0 / (0, 0).
 - Auth: access token in memory, refresh token in keychain. One HTTP wrapper that refreshes once on 401, with **concurrent refreshes de-duplicated**. SignalR `accessTokenFactory` uses the same source.
+- **The de-duplication is critical, not an optimisation**: the backend treats a second use of the same refresh token as theft and revokes **all** of the user's tokens. Two parallel 401s that each call `/auth/refresh` with the same token would log the user out everywhere. All callers (HTTP wrapper and SignalR) must await one shared in-flight refresh promise. Covered by a Jest test.
 - State: `zustand`. Navigation: React Navigation. Keep the dependency list short.
 - Android: allow cleartext HTTP via `network_security_config` (local demo only; documented). Show OpenStreetMap attribution on maps.
 - APK: `cd mobile/android && ./gradlew assembleRelease` signed with the debug keystore for the demo; document where the APK ends up.
