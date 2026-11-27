@@ -29,6 +29,8 @@ public class MqttBrokerSmokeTests(ApiFixture api) : IAsyncLifetime
     private readonly IContainer _mosquitto = new ContainerBuilder("eclipse-mosquitto:2.1.4-alpine")
         .WithResourceMapping(Encoding.UTF8.GetBytes(MosquittoConfig), FilePath.Of("/mosquitto/config/mosquitto.conf"))
         .WithPortBinding(1883, assignRandomHostPort: true)
+        .WithTmpfsMount("/mosquitto/data") // the image's VOLUMEs: tmpfs, so no volume is ever created
+        .WithTmpfsMount("/mosquitto/log")
         .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("running"))
         .Build();
 

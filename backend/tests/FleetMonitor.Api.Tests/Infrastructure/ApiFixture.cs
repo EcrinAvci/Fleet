@@ -14,7 +14,12 @@ namespace FleetMonitor.Api.Tests.Infrastructure;
 // Requires a running Docker daemon.
 public sealed class ApiFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17").Build();
+    // The image declares VOLUME /var/lib/postgresql/data. A tmpfs mount there means Docker never creates
+    // a volume for it: nothing is left behind even if Docker itself dies mid-run (taking Ryuk, which
+    // normally removes containers and their volumes, with it). The data is throwaway anyway, and RAM is faster.
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
+        .WithTmpfsMount("/var/lib/postgresql/data")
+        .Build();
 
     public string ConnectionString => _postgres.GetConnectionString();
 
