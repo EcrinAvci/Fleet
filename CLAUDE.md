@@ -29,7 +29,7 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 | Backend → app | **SignalR** hub. The server decides group membership; clients never subscribe themselves. |
 | Offline detection | Last Will message (immediate) **plus** a `BackgroundService` that runs every 10 s and marks vehicles offline after 60 s of silence. Both values configurable. |
 | Mobile | **Bare React Native** (TypeScript), Android only, delivered as an **APK**. Maps: **MapLibre** (`@maplibre/maplibre-react-native`) with OpenStreetMap raster tiles (no API key). Live updates: `@microsoft/signalr`. Tokens: `react-native-keychain`. |
-| Run | `docker compose up` starts postgres, mosquitto, api, simulator. |
+| Run | `./setup.sh` (creates `.env` with a random JWT key; the API refuses the `.env.example` placeholder key), then `docker compose up` starts postgres, mosquitto, api, simulator. |
 | Time | UTC everywhere, `timestamptz` in the database, ISO 8601 on the wire. |
 
 ## Repository layout

@@ -10,8 +10,12 @@ public sealed class JwtOptions
     [Required] public string Issuer { get; set; } = "fleetmonitor";
     [Required] public string Audience { get; set; } = "fleetmonitor-app";
 
-    // HMAC-SHA256 key: at least 32 bytes. No default: the API refuses to start without it.
+    // HMAC-SHA256 key: at least 32 bytes. No default: the API refuses to start without it,
+    // and also with the published placeholder from .env.example (anyone could forge tokens with it).
     [Required, MinLength(32)] public string SigningKey { get; set; } = "";
+
+    // Exactly the value in .env.example (a test keeps the two in sync). ./setup.sh replaces it.
+    public const string EnvExamplePlaceholder = "change-me-to-a-random-string-of-at-least-32-characters";
 
     [Range(1, 60)] public int AccessTokenMinutes { get; set; } = 15;
     [Range(1, 90)] public int RefreshTokenDays { get; set; } = 7;

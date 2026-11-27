@@ -17,7 +17,13 @@ public static class AuthModule
 
     public static IServiceCollection AddAuthModule(this IServiceCollection services)
     {
-        services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.Section).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.Section)
+            .ValidateDataAnnotations()
+            .Validate(o => o.SigningKey != JwtOptions.EnvExamplePlaceholder,
+                "Jwt:SigningKey is still the placeholder from .env.example. Run ./setup.sh, or set Jwt__SigningKey "
+                + "to a random value of at least 32 characters (e.g. openssl rand -hex 32).")
+            .ValidateOnStart();
         services.AddOptions<LoginRateLimitOptions>().BindConfiguration(LoginRateLimitOptions.Section).ValidateDataAnnotations().ValidateOnStart();
 
         // Identity for users, password hashing and lockout only. No cookies: AddIdentityCore, not AddIdentity.

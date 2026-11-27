@@ -8,6 +8,7 @@ using FleetMonitor.Api.Modules.Ingest;
 using FleetMonitor.Api.Modules.Realtime;
 using FleetMonitor.Api.Modules.Vehicles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -89,6 +90,19 @@ app.MapRealtimeEndpoints();
 // not leave an unhandled exception: as PID 1 in a container without an init process, the runtime's
 // abort() is ignored by the kernel and the process spins at 100 % CPU instead of exiting.
 // (docker-compose.yml also runs the API with `init: true` for any other unhandled exception.)
+try
+{
+    // Configuration first (every option registered with ValidateOnStart): a bad or missing setting
+    // fails with one clear line before the database is touched. The messages name the setting,
+    // never its value.
+    app.Services.GetRequiredService<IStartupValidator>().Validate();
+}
+catch (OptionsValidationException ex)
+{
+    app.Logger.LogCritical("Invalid configuration, exiting: {Errors}", string.Join(" ", ex.Failures));
+    return 1;
+}
+
 try
 {
     await app.InitializeDatabaseAsync();
