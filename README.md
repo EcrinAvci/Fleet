@@ -293,6 +293,9 @@ only, REST needs the `Authorization` header.
 
 Bare React Native 0.87 (TypeScript, New Architecture), Android only. Code in [`mobile/`](mobile/).
 
+**Download:** [FleetMonitor-v1.0.apk](https://github.com/EcrinAvci/Fleet/releases/download/v1.0/FleetMonitor-v1.0.apk) (about 67 MB) from the [v1.0 release](https://github.com/EcrinAvci/Fleet/releases/tag/v1.0). Install
+it as described below (`adb install -r FleetMonitor-v1.0.apk`, or open the file on the phone), or build it yourself.
+
 Features: login (server URL, email, password) with refresh-token rotation; Map, Vehicles and Profile tabs;
 vehicle detail; live updates over SignalR with a connection banner (`Live` / `Reconnecting…` /
 `Offline – data from 2 min ago`). The live connection runs only while the app is in the foreground; coming back

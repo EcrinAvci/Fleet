@@ -293,6 +293,9 @@ bağlanır). Kimlik doğrulama için access token `access_token` query string'in
 
 Bare React Native 0.87 (TypeScript, New Architecture), sadece Android. Kod: [`mobile/`](mobile/).
 
+**İndirme:** [FleetMonitor-v1.0.apk](https://github.com/EcrinAvci/Fleet/releases/download/v1.0/FleetMonitor-v1.0.apk) (yaklaşık 67 MB), [v1.0 release](https://github.com/EcrinAvci/Fleet/releases/tag/v1.0) sayfasında. Aşağıda
+anlatıldığı gibi kurun (`adb install -r FleetMonitor-v1.0.apk` veya dosyayı telefonda açarak) ya da kendiniz derleyin.
+
 Özellikler: giriş (sunucu URL'si, e-posta, parola) ve refresh token rotation; Map, Vehicles ve Profile
 sekmeleri; araç detayı; SignalR ile canlı güncellemeler ve bağlantı banner'ı (`Live` / `Reconnecting…` /
 `Offline – data from 2 min ago`). Canlı bağlantı sadece uygulama ön plandayken çalışır; uygulamaya geri dönünce
