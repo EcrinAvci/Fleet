@@ -4,6 +4,8 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
+Technical decisions, assumptions and trade-offs: [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md).
+
 ## Demo video
 
 [Watch the demo (3:21)](https://drive.google.com/file/d/18iKge-Lk3St9kIJxndPYNtxALH3aeGeL/view?usp=sharing)
@@ -41,6 +43,8 @@ Screenshots and a demo video script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 - **Mobile**: bare React Native (TypeScript), Android APK. REST snapshot plus SignalR pushes, merged by a per-vehicle
   `version`; MapLibre with OpenStreetMap tiles.
 - **Simulator**: .NET console app that plays the role of the drones (one MQTT client and Last Will per drone).
+
+![System architecture](docs/architecture.png)
 
 ```
  simulator ──MQTT (QoS 1)──► mosquitto ──► API ──EF Core──► PostgreSQL
