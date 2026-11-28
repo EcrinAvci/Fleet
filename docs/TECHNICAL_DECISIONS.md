@@ -23,7 +23,7 @@ These questions would change the design the most. I had no answers to them, so s
 | Statuses are Active, Idle, Charging, Fault and Maintenance. "Offline" is separate and derived by the backend: a Last Will, or 60 s without a message. | A vehicle that lost its connection cannot report it. |
 | Messages can be duplicated, late or out of order. | QoS 1 redelivers, and vehicles replay buffered data after reconnecting. |
 | Monitoring only, no commands to vehicles. | The brief only mentions viewing and monitoring. |
-| Activity history is the location track plus status and connectivity events, kept for 30 days. | Enough to review recent activity without unbounded growth. |
+| Activity history is the location track plus status and connectivity events, kept for 30 days (the cleanup job is not built yet; see section 4). | Enough to review recent activity without unbounded growth. |
 | Users, vehicles and fleet assignments are managed through seed data and admin-only API endpoints, with no admin screens. | The brief is about operations staff watching vehicles. |
 | The app runs on Android, on the same network as the backend. The server address is entered on the login screen. | Matches the demo setup; no address is built into the APK. |
 
@@ -56,20 +56,20 @@ All backend modules read and write PostgreSQL. REST requests and SignalR pushes 
 
 - **Vehicle drops:** a Last Will marks it offline immediately; a background job catches vehicles that stay connected but go silent for 60 s.
 - **Broker down:** the backend reconnects with backoff and resubscribes; health reports Degraded meanwhile.
-- **Database down at startup:** the backend retries for up to 60 s, then exits so Docker restarts it. A real failure found this: running as PID 1 in the container, the crashed process spun at 100 % CPU instead of exiting, so it was never restarted. Fixed with an init process and a restart policy on every service.
+- **Database down at startup:** the backend retries for up to 60 s, then exits so Docker restarts it. A real failure found this: running as PID 1 in the container, the crashed process spun at 100 % CPU instead of exiting, so it was never restarted. Fixed with an init process for the .NET services and a restart policy on every service.
 - **App:** reconnects automatically (at most 10 s apart), resyncs after every reconnect and when it returns from the background, and shows a banner with the age of its data. If reconnecting keeps failing, it checks the session and signs out when it is no longer valid.
 - **Slow clients:** each live update has a 2 s send timeout, so one bad connection cannot delay everyone else.
 
 ### Security
 
-- No shared secrets: `setup.sh` generates a random signing key, and the API refuses to start with the placeholder key.
+- No shared secrets: for a new installation, `setup.sh` generates a random signing key and random database and broker passwords, and the API refuses to start with the placeholder key.
 - Login is rate limited per IP and locks an account after 5 failures. Every failed login takes the same time, so response times do not reveal which emails exist.
 - The broker refuses anonymous clients; the database and broker are reachable only from the host.
 - Logs are structured JSON with a trace id that is also returned to the client. A test checks that no password, token or token hash ever appears in them.
 
 ### How it was verified
 
-- 154 backend tests against real PostgreSQL and Mosquitto in Testcontainers, and 76 mobile unit tests. Key tests were checked by breaking the code on purpose and confirming they fail.
+- 157 backend tests against real PostgreSQL and Mosquitto in Testcontainers, and 76 mobile unit tests. Key tests were checked by breaking the code on purpose and confirming they fail.
 - Manual checks: API and broker outages, a full Docker restart, a clean clone following the README, and the app on a physical Android phone with two users side by side.
 
 ## 4. What I left out or simplified
@@ -81,7 +81,7 @@ I kept the scope to monitoring and made that part reliable rather than adding ha
 | Commands to vehicles | The brief asks for monitoring only. | A separate command flow with confirmations, vehicle acknowledgements, an audit log and its own permission. |
 | Admin screens, creating users, editing or deleting vehicles | Not needed to monitor vehicles. Admins can list users, change fleet assignments and register vehicles through the API. | Endpoints for the rest, plus a "vehicle removed" push so open apps update. |
 | Data retention | Telemetry and expired refresh tokens are never deleted. | A daily background job with the 30-day limit and downsampling of old tracks. |
-| Per-vehicle MQTT credentials, topic ACLs, TLS | The simulator uses one broker account. | One account per vehicle, publishing only to its own topic, over TLS. |
+| Per-vehicle MQTT accounts and TLS | The broker already limits the backend to reading and the simulator to writing vehicle topics, but all vehicles share one account. | One account per vehicle, allowed to publish only to its own topic, over TLS. |
 | HTTPS | The demo runs on a local network; the Android app allows plain HTTP for it. | TLS through a reverse proxy, plain HTTP disabled in the app. |
 | More than one backend instance | One instance fits the assumed load; the MQTT client id and the open-connection registry are per instance. | MQTT shared subscriptions and a Redis backplane for SignalR. |
 | Alerts, offline data on the phone, iOS | Not in the brief; only Android was built and tested. | Rules such as low battery or fault with push notifications; a local cache; an iOS build of the same code. |
@@ -91,5 +91,5 @@ I kept the scope to monitoring and made that part reliable rather than adding ha
 - **Strict refresh-token reuse detection.** If a refresh response is lost, or the app is killed between the server rotating the token and the phone saving it, the next refresh looks like reuse and every session of that user ends. I chose security over convenience; the app shares one refresh between all callers so normal use never triggers it.
 - **Broker crash.** Mosquitto saves its queue to disk every 60 s, so a crash can lose up to about a minute of queued messages.
 - **First install.** Telemetry sent before the backend has ever connected to the broker is lost, because its session does not exist yet.
-- **Role changes.** There are no endpoints to change roles or delete users; if done in the database, they apply when the access token expires (15 min) or on reconnect.
+- **Role changes.** There are no endpoints to change roles or delete users. If done in the database, REST applies them on the next request; an open live connection keeps its old groups until it reconnects or its access token expires (15 min).
 - **Login rate limit per IP.** Behind Docker's network translation, all clients may appear to come from one address and share the limit.
