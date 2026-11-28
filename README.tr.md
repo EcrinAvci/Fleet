@@ -23,6 +23,16 @@ Video gerçek bir Android telefonda, anlatımsız olarak çekildi. "Mac'te" yaza
 | 2:47 | `viewer.ank` (Viewer, sadece Ankara) ile giriş yapılıyor. Sadece Ankara'daki üç drone görünüyor; detay ekranında telemetri, rota ve olay geçmişi yok. |
 | 3:12 | Uygulama kapatılıp tekrar açılıyor: tekrar giriş yapmaya gerek kalmadan oturum geri yükleniyor. |
 
+## Ekran görüntüleri
+
+Demo videosundan kareler: ilk üçünde `operator.all` (Operator, iki filo), son ikisinde `viewer.ank` (Viewer, sadece
+Ankara).
+
+| Operator haritası | Simülatör durduruldu | Telefon offline | Viewer haritası | Viewer detay ekranı |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/01-operator-map.png" width="160" alt="Operator map"> | <img src="docs/screenshots/02-drones-offline.png" width="160" alt="Drones offline"> | <img src="docs/screenshots/03-offline-banner.png" width="160" alt="Offline banner"> | <img src="docs/screenshots/04-viewer-map.png" width="160" alt="Viewer map"> | <img src="docs/screenshots/05-viewer-detail.png" width="160" alt="Viewer detail"> |
+| Ankara'daki drone'lar durumlarına göre renkli: Active, Charging, Offline (gri). | Bütün drone'lar griye dönüyor (offline). | Banner verinin ne kadar eski olduğunu gösteriyor. | Sadece Ankara'daki üç drone. | Sadece özet: telemetri, rota ve olay geçmişi yok. |
+
 ## Hızlı başlangıç
 
 ```sh

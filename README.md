@@ -24,6 +24,16 @@ Recorded on a physical Android phone, without narration. Steps marked "on the Ma
 | 2:47 | Sign in as `viewer.ank` (Viewer, Ankara only). Only the three Ankara drones are visible, and the detail screen has no telemetry, track or events. |
 | 3:12 | The app is closed and reopened: the session is restored without signing in again. |
 
+## Screenshots
+
+Frames from the demo video: `operator.all` (Operator, both fleets) in the first three, `viewer.ank` (Viewer, Ankara
+only) in the last two.
+
+| Operator map | Simulator stopped | Phone offline | Viewer map | Viewer detail |
+| --- | --- | --- | --- | --- |
+| <img src="docs/screenshots/01-operator-map.png" width="160" alt="Operator map"> | <img src="docs/screenshots/02-drones-offline.png" width="160" alt="Drones offline"> | <img src="docs/screenshots/03-offline-banner.png" width="160" alt="Offline banner"> | <img src="docs/screenshots/04-viewer-map.png" width="160" alt="Viewer map"> | <img src="docs/screenshots/05-viewer-detail.png" width="160" alt="Viewer detail"> |
+| Ankara drones coloured by status: Active, Charging, Offline (grey). | Every drone turns grey (offline). | The banner shows the age of the data. | Only the three Ankara drones. | Summary only: no telemetry, track or events. |
+
 ## Quick start
 
 ```sh
