@@ -1,5 +1,7 @@
 # FleetMonitor
 
+Türkçe: [README.tr.md](README.tr.md)
+
 Backend service and Android app that let an operations team monitor remote vehicles (drones):
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
