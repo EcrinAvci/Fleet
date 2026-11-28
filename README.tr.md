@@ -9,7 +9,7 @@ Teknik kararlar, varsayımlar ve ödünleşimler: [docs/TECHNICAL_DECISIONS.md](
 
 ## Demo videosu
 
-[Demoyu izle (3:21)](https://drive.google.com/file/d/18iKge-Lk3St9kIJxndPYNtxALH3aeGeL/view?usp=sharing)
+[Demoyu izle (3:21)](https://drive.google.com/file/d/1LNlEy3jnZMnGWtuvf8GgpwQdoHA-cdHB/view?usp=sharing)
 
 Video gerçek bir Android telefonda, anlatımsız olarak çekildi. "Mac'te" yazan adımlar, çekim sırasında terminalde çalıştırıldı.
 
@@ -31,7 +31,7 @@ Ankara).
 | Operator haritası | Simülatör durduruldu | Telefon offline | Viewer haritası | Viewer detay ekranı |
 | --- | --- | --- | --- | --- |
 | <img src="docs/screenshots/01-operator-map.png" width="160" alt="Operator map"> | <img src="docs/screenshots/02-drones-offline.png" width="160" alt="Drones offline"> | <img src="docs/screenshots/03-offline-banner.png" width="160" alt="Offline banner"> | <img src="docs/screenshots/04-viewer-map.png" width="160" alt="Viewer map"> | <img src="docs/screenshots/05-viewer-detail.png" width="160" alt="Viewer detail"> |
-| Ankara'daki drone'lar durumlarına göre renkli: Active, Charging, Offline (gri). | Bütün drone'lar griye dönüyor (offline). | Banner verinin ne kadar eski olduğunu gösteriyor. | Sadece Ankara'daki üç drone. | Sadece özet: telemetri, rota ve olay geçmişi yok. |
+| Harita Ankara'ya yakınlaştırılmış: oradaki üç drone durumlarına göre renkli (Active, Charging, gri Offline). | Bütün drone'lar griye dönüyor (offline). | Banner verinin ne kadar eski olduğunu gösteriyor. | Sadece Ankara'daki üç drone. | Sadece özet: telemetri, rota ve olay geçmişi yok. |
 
 ## Hızlı başlangıç
 
@@ -43,8 +43,7 @@ curl http://localhost:8080/api/health    # -> Healthy
 
 Ardından Android uygulamasını kurun ([Mobil uygulama](#mobil-uygulama)), sunucu olarak `<laptop LAN IP>:8080` girin
 ve bir [seed kullanıcısıyla](#seed-kullanıcıları-sadece-demo-seed__enabledtrue) giriş yapın, örneğin
-`operator.ist@demo.local` / `Demo123!`. Ekran görüntüleri ve demo videosu senaryosu:
-[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) (İngilizce).
+`operator.ist@demo.local` / `Demo123!`.
 
 ## Mimari (kısa)
 

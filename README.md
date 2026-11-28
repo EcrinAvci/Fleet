@@ -10,7 +10,7 @@ Technical decisions, assumptions and trade-offs: [docs/TECHNICAL_DECISIONS.md](d
 
 ## Demo video
 
-[Watch the demo (3:21)](https://drive.google.com/file/d/18iKge-Lk3St9kIJxndPYNtxALH3aeGeL/view?usp=sharing)
+[Watch the demo (3:21)](https://drive.google.com/file/d/1LNlEy3jnZMnGWtuvf8GgpwQdoHA-cdHB/view?usp=sharing)
 
 Recorded on a physical Android phone, without narration. Steps marked "on the Mac" were run in a terminal during the recording.
 
@@ -32,7 +32,7 @@ only) in the last two.
 | Operator map | Simulator stopped | Phone offline | Viewer map | Viewer detail |
 | --- | --- | --- | --- | --- |
 | <img src="docs/screenshots/01-operator-map.png" width="160" alt="Operator map"> | <img src="docs/screenshots/02-drones-offline.png" width="160" alt="Drones offline"> | <img src="docs/screenshots/03-offline-banner.png" width="160" alt="Offline banner"> | <img src="docs/screenshots/04-viewer-map.png" width="160" alt="Viewer map"> | <img src="docs/screenshots/05-viewer-detail.png" width="160" alt="Viewer detail"> |
-| Ankara drones coloured by status: Active, Charging, Offline (grey). | Every drone turns grey (offline). | The banner shows the age of the data. | Only the three Ankara drones. | Summary only: no telemetry, track or events. |
+| Zoomed in on Ankara: its three drones coloured by status (Active, Charging, Offline in grey). | Every drone turns grey (offline). | The banner shows the age of the data. | Only the three Ankara drones. | Summary only: no telemetry, track or events. |
 
 ## Quick start
 
@@ -44,7 +44,6 @@ curl http://localhost:8080/api/health    # -> Healthy
 
 Then install the Android app ([Mobile app](#mobile-app)), enter `<laptop LAN IP>:8080` as the server and sign in
 with a [seed user](#seed-users-demo-only-seed__enabledtrue), e.g. `operator.ist@demo.local` / `Demo123!`.
-Screenshots and a demo video script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## Architecture (short)
 
