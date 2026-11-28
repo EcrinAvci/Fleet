@@ -27,7 +27,7 @@ Recorded on a physical Android phone, without narration. Steps marked "on the Ma
 ## Quick start
 
 ```sh
-./setup.sh                           # creates .env from .env.example with a random JWT signing key
+./setup.sh                           # creates .env from .env.example with a random JWT key and passwords
 docker compose up --build -d         # postgres, mosquitto, api, simulator
 curl http://localhost:8080/api/health    # -> Healthy
 ```
@@ -77,13 +77,16 @@ first build pulls the .NET SDK image.
 All configuration comes from environment variables. `docker compose` reads them from `.env`:
 
 ```sh
-./setup.sh    # creates .env from .env.example with a random Jwt__SigningKey (macOS and Linux)
+./setup.sh    # creates .env from .env.example with a random Jwt__SigningKey and passwords (macOS and Linux)
 ```
 
-`setup.sh` is safe to run again: it keeps an existing `.env` and only replaces a `Jwt__SigningKey` that is still the
-placeholder. Without it: `cp .env.example .env` and set `Jwt__SigningKey` yourself (e.g. `openssl rand -hex 32`). The
-API refuses to start with the placeholder key, because anyone could sign tokens with a published key. The other
-placeholder passwords are fine for a local demo; change them for anything else.
+A new `.env` gets a random `Jwt__SigningKey`, `POSTGRES_PASSWORD`, `MQTT_BACKEND_PASSWORD` and
+`MQTT_SIMULATOR_PASSWORD`. `setup.sh` is safe to run again: it keeps an existing `.env` and only replaces a
+`Jwt__SigningKey` that is still the placeholder. It never changes the passwords in an existing `.env`, because
+PostgreSQL keeps the password it was first started with in its volume. Without the script: `cp .env.example .env` and
+set `Jwt__SigningKey` yourself (e.g. `openssl rand -hex 32`). The API refuses to start with the placeholder key,
+because anyone could sign tokens with a published key. The placeholder passwords from `.env.example` work too, but only
+for a local demo.
 
 | Variable | Purpose |
 | --- | --- |
@@ -172,7 +175,7 @@ rejected hub token), map data and formatting.
 
 ```sh
 docker compose up -d postgres mosquitto
-export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fleetmonitor;Username=fleetmonitor;Password=change-me-postgres"
+export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fleetmonitor;Username=fleetmonitor;Password=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)"
 export Jwt__SigningKey="local-dev-signing-key-at-least-32-characters" Seed__Enabled=true
 dotnet run --project backend/src/FleetMonitor.Api
 
@@ -353,6 +356,9 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
   missing or short key, set `Jwt__SigningKey` to at least 32 characters.
 - **API restarts in a loop with `Database initialization failed`**: PostgreSQL did not become reachable within 60 s.
   Check `docker compose ps` / `docker compose logs postgres` (a full disk is a common cause).
+- **API logs `password authentication failed for user "fleetmonitor"`**: the `postgres-data` volume was created with
+  another `POSTGRES_PASSWORD`, for example because `.env` was deleted and created again by `./setup.sh`. Put the old
+  password back in `.env`, or start with an empty database: `docker compose down -v` (deletes all data).
 - **App: "Cannot reach the server"**: open `http://<LAN-IP>:8080/api/health` in the phone's browser. If that fails,
   the phone is on another network, the IP changed, or the laptop's firewall blocks Docker. On an emulator use
   `10.0.2.2:8080`.

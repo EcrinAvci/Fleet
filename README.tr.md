@@ -26,7 +26,7 @@ Video gerçek bir Android telefonda, anlatımsız olarak çekildi. "Mac'te" yaza
 ## Hızlı başlangıç
 
 ```sh
-./setup.sh                           # creates .env from .env.example with a random JWT signing key
+./setup.sh                           # creates .env from .env.example with a random JWT key and passwords
 docker compose up --build -d         # postgres, mosquitto, api, simulator
 curl http://localhost:8080/api/health    # -> Healthy
 ```
@@ -77,14 +77,16 @@ build .NET SDK imajını indirir.
 Bütün yapılandırma ortam değişkenlerinden gelir. `docker compose` bunları `.env` dosyasından okur:
 
 ```sh
-./setup.sh    # creates .env from .env.example with a random Jwt__SigningKey (macOS and Linux)
+./setup.sh    # creates .env from .env.example with a random Jwt__SigningKey and passwords (macOS and Linux)
 ```
 
-`setup.sh` tekrar çalıştırılabilir: var olan bir `.env` dosyasını korur ve sadece hâlâ placeholder olan
-`Jwt__SigningKey` değerini değiştirir. Script kullanmadan: `cp .env.example .env` yapın ve `Jwt__SigningKey` değerini
-kendiniz ayarlayın (örneğin `openssl rand -hex 32`). API placeholder anahtarla açılmayı reddeder, çünkü herkesin
-bildiği bir anahtarla herkes token imzalayabilir. Diğer placeholder parolalar yerel bir demo için yeterli; başka her
-kullanımda değiştirin.
+Yeni oluşturulan `.env` dosyasında `Jwt__SigningKey`, `POSTGRES_PASSWORD`, `MQTT_BACKEND_PASSWORD` ve
+`MQTT_SIMULATOR_PASSWORD` rastgele üretilir. `setup.sh` tekrar çalıştırılabilir: var olan bir `.env` dosyasını korur
+ve sadece hâlâ placeholder olan `Jwt__SigningKey` değerini değiştirir. Var olan bir `.env` dosyasındaki parolalara
+hiç dokunmaz, çünkü PostgreSQL ilk açıldığı paroladan volume'ünde saklar. Script kullanmadan: `cp .env.example .env`
+yapın ve `Jwt__SigningKey` değerini kendiniz ayarlayın (örneğin `openssl rand -hex 32`). API placeholder anahtarla
+açılmayı reddeder, çünkü herkesin bildiği bir anahtarla herkes token imzalayabilir. `.env.example` içindeki placeholder
+parolalar da çalışır, ama sadece yerel bir demo için.
 
 | Değişken | Amaç |
 | --- | --- |
@@ -173,7 +175,7 @@ backoff'u, durdurma/arka plan, hub'ın reddettiği token'dan kurtulma), harita v
 
 ```sh
 docker compose up -d postgres mosquitto
-export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fleetmonitor;Username=fleetmonitor;Password=change-me-postgres"
+export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fleetmonitor;Username=fleetmonitor;Password=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)"
 export Jwt__SigningKey="local-dev-signing-key-at-least-32-characters" Seed__Enabled=true
 dotnet run --project backend/src/FleetMonitor.Api
 
@@ -354,6 +356,9 @@ Emülatörde sunucu adresi `10.0.2.2:8080`'dir (emülatörde host makineyi göst
   çalıştırın; eksik veya kısa bir anahtar için `Jwt__SigningKey` değerini en az 32 karakter yapın.
 - **API `Database initialization failed` ile sürekli yeniden başlıyor**: PostgreSQL 60 s içinde erişilebilir olmadı.
   `docker compose ps` / `docker compose logs postgres` çıktısına bakın (sık görülen bir neden: dolu disk).
+- **API `password authentication failed for user "fleetmonitor"` logluyor**: `postgres-data` volume'ü başka bir
+  `POSTGRES_PASSWORD` ile oluşturulmuş; örneğin `.env` silinip `./setup.sh` ile yeniden oluşturulmuş. Eski parolayı
+  `.env` dosyasına geri yazın veya boş bir veritabanıyla başlayın: `docker compose down -v` (bütün verileri siler).
 - **Uygulama: "Cannot reach the server"**: telefonun tarayıcısında `http://<LAN-IP>:8080/api/health` adresini açın.
   Açılmıyorsa telefon başka bir ağdadır, IP değişmiştir veya laptop'un güvenlik duvarı Docker'ı engelliyordur.
   Emülatörde `10.0.2.2:8080` kullanın.
