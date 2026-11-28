@@ -284,7 +284,7 @@ only, REST needs the `Authorization` header.
 
 Bare React Native 0.87 (TypeScript, New Architecture), Android only. Code in [`mobile/`](mobile/).
 
-**Status: 5c** — login (server URL, email, password) with refresh-token rotation; Map, Vehicles and Profile tabs;
+Features: login (server URL, email, password) with refresh-token rotation; Map, Vehicles and Profile tabs;
 vehicle detail; live updates over SignalR with a connection banner (`Live` / `Reconnecting…` /
 `Offline – data from 2 min ago`). The live connection runs only while the app is in the foreground; coming back
 reconnects and reloads the snapshot.
@@ -321,7 +321,7 @@ npm run android      # terminal 2
 ```
 
 The APK contains `arm64-v8a` (every current phone, emulators on Apple Silicon) and `x86_64` (emulators on Intel/AMD)
-and is about **64 MB** (5a: 66.9 MB). A phone-only build is about 37 MB: `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+and is about **67 MB**. A phone-only build is about 39 MB: `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
 
 On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host machine).
 
@@ -368,3 +368,9 @@ On an emulator the server is `10.0.2.2:8080` (the emulator's alias for the host 
   Sign in again.
 - **`adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`**: an APK signed with another key is installed.
   Uninstall it first (`adb uninstall com.fleetmonitor`).
+
+## Use of AI
+
+This project was built with [Claude Code](https://claude.com/claude-code), phase by phase from
+[CLAUDE.md](CLAUDE.md), the brief with the requirements and technical decisions. I reviewed, tested and approved every
+phase before the next one started. CLAUDE.md is kept in the repository for transparency.

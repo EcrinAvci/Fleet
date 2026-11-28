@@ -284,7 +284,7 @@ bağlanır). Kimlik doğrulama için access token `access_token` query string'in
 
 Bare React Native 0.87 (TypeScript, New Architecture), sadece Android. Kod: [`mobile/`](mobile/).
 
-**Durum: 5c** — giriş (sunucu URL'si, e-posta, parola) ve refresh token rotation; Map, Vehicles ve Profile
+Özellikler: giriş (sunucu URL'si, e-posta, parola) ve refresh token rotation; Map, Vehicles ve Profile
 sekmeleri; araç detayı; SignalR ile canlı güncellemeler ve bağlantı banner'ı (`Live` / `Reconnecting…` /
 `Offline – data from 2 min ago`). Canlı bağlantı sadece uygulama ön plandayken çalışır; uygulamaya geri dönünce
 yeniden bağlanır ve snapshot'ı tekrar yükler.
@@ -321,7 +321,7 @@ npm run android      # terminal 2
 ```
 
 APK, `arm64-v8a` (bütün güncel telefonlar, Apple Silicon üzerindeki emülatörler) ve `x86_64` (Intel/AMD üzerindeki
-emülatörler) içerir ve yaklaşık **64 MB**'tır (5a: 66,9 MB). Sadece telefonlar için bir build yaklaşık 37 MB: `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+emülatörler) içerir ve yaklaşık **67 MB**'tır. Sadece telefonlar için bir build yaklaşık 39 MB: `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`.
 
 Emülatörde sunucu adresi `10.0.2.2:8080`'dir (emülatörde host makineyi gösteren adres).
 
@@ -369,3 +369,9 @@ Emülatörde sunucu adresi `10.0.2.2:8080`'dir (emülatörde host makineyi göst
   iki kez kullanıldı). Tekrar giriş yapın.
 - **`adb install`, `INSTALL_FAILED_UPDATE_INCOMPATIBLE` hatası veriyor**: başka bir anahtarla imzalanmış bir APK kurulu.
   Önce onu kaldırın (`adb uninstall com.fleetmonitor`).
+
+## Yapay zekâ kullanımı
+
+Bu proje [Claude Code](https://claude.com/claude-code) ile, gereksinimleri ve teknik kararları içeren
+[CLAUDE.md](CLAUDE.md) dosyasından yola çıkılarak faz faz geliştirildi. Her fazı, bir sonrakine geçmeden önce ben
+inceledim, test ettim ve onayladım. CLAUDE.md şeffaflık için depoda tutuluyor.
