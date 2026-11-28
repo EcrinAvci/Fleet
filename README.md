@@ -4,6 +4,22 @@ Backend service and Android app that let an operations team monitor remote vehic
 registered vehicles, operational status, location, live telemetry and history, with access
 restricted per fleet and role.
 
+## Demo video
+
+[Watch the demo (3:21)](https://drive.google.com/file/d/18iKge-Lk3St9kIJxndPYNtxALH3aeGeL/view?usp=sharing)
+
+Recorded on a physical Android phone, without narration. Steps marked "on the Mac" were run in a terminal during the recording.
+
+| Time | What happens |
+| --- | --- |
+| 0:00 | Sign in as `operator.all` (Operator, both fleets). Six drones move live on the map across Istanbul and Ankara. |
+| 1:07 | On the Mac: `docker compose stop simulator`. Every drone turns grey (offline). |
+| 1:20 | On the Mac: `docker compose start simulator`. The drones come back online. |
+| 1:35 | On the Mac: `docker compose restart api`. The banner shows "Reconnecting…", then "Live"; no data is lost. |
+| 1:45 | Airplane mode on the phone: the banner shows "Offline – data from … ago", then returns to "Live" once the connection is back. |
+| 2:47 | Sign in as `viewer.ank` (Viewer, Ankara only). Only the three Ankara drones are visible, and the detail screen has no telemetry, track or events. |
+| 3:12 | The app is closed and reopened: the session is restored without signing in again. |
+
 ## Quick start
 
 ```sh
