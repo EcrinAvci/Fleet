@@ -5,7 +5,7 @@ English: [README.md](README.md)
 Bir operasyon ekibinin uzaktaki araçları (drone'ları) izlemesini sağlayan backend servisi ve Android uygulaması:
 kayıtlı araçlar, operasyonel durum, konum, canlı telemetri ve geçmiş; erişim filoya ve role göre kısıtlı.
 
-Teknik kararlar, varsayımlar ve ödünleşimler: [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) (İngilizce).
+Teknik kararlar, varsayımlar ve ödünleşimler: [docs/TECHNICAL_DECISIONS.tr.md](docs/TECHNICAL_DECISIONS.tr.md).
 
 ## Demo videosu
 
@@ -48,7 +48,7 @@ ve bir [seed kullanıcısıyla](#seed-kullanıcıları-sadece-demo-seed__enabled
 ## Mimari (kısa)
 
 - **Backend**: ASP.NET Core (.NET 10) modüler monolit; EF Core üzerinden PostgreSQL (migration'lar açılışta uygulanır).
-- **Auth**: ASP.NET Core Identity (parola hash'leme, hesap kilitleme) + kendi JWT access token'larımız (15 dk) ve her kullanımda yenilenen (rotating) refresh token'lar (7 gün, hash'lenerek saklanır).
+- **Auth**: ASP.NET Core Identity (parola hash'leme, hesap kilitleme) + kendi JWT access token'ları (15 dk) ve her kullanımda yenilenen (rotating) refresh token'lar (7 gün, hash'lenerek saklanır).
 - **Araçlar → backend**: MQTT 5 (Eclipse Mosquitto), QoS 1. API, MQTTnet ile kalıcı (persistent) bir oturum açarak abone olur ve her mesajı ancak PostgreSQL'e commit edildikten sonra onaylar (at-least-once; tekrarlanan mesajlar `seq` ile ayıklanır).
 - **Backend → uygulama**: SignalR hub'ı `/hubs/vehicles`; sunucu her bağlantıyı kendi filo gruplarına koyar (özet veya tam payload) ve her durum ve bağlantı değişikliğini push eder.
 - **Mobil**: bare React Native (TypeScript), Android APK. REST snapshot'ı ve SignalR push'ları, araç başına bir
@@ -344,7 +344,7 @@ Emülatörde sunucu adresi `10.0.2.2:8080`'dir (emülatörde host makineyi göst
   token'larını iptal eder. Bu katılığın bedeli: sunucu token'ı yeniledikten sonra ama yeni token Keychain'e
   kaydedilmeden önce uygulama kapanırsa, bir sonraki açılışta eski token gönderilir ve o kullanıcının bütün oturumları
   sonlanır (tekrar giriş yapması yeterli). Bu aralık birkaç milisaniye. Önceki token'a bir tolerans süresi tanımak bu
-  açığı kapatırdı ama hırsızlık tespitini zayıflatırdı; biz katı olanı seçtik.
+  açığı kapatırdı ama hırsızlık tespitini zayıflatırdı; ben katı olanı seçtim.
 - **Detay ekranındaki rota sadece ekran açıkken uzar.** Bir kez yüklenir (son 60 dakika), sonra her canlı konumla
   5.000 noktaya kadar (API'nin sınırı) uzatılır; ekran kapalıyken gelen konumlar bir sonraki yüklemede gelir.
 - **Rol değişikliğinden sonra, aracın bir sonraki güncellemesine kadar eski payload yapısı kalır** (birleştirme kuralı

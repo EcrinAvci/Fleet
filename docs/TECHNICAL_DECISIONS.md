@@ -1,5 +1,7 @@
 # Technical Decisions
 
+Türkçe: [TECHNICAL_DECISIONS.tr.md](TECHNICAL_DECISIONS.tr.md)
+
 ## 1. What I would clarify before implementation
 
 These questions would change the design the most. I had no answers to them, so section 2 lists the assumption I took for each, preferring the option that is cheaper to change later.
