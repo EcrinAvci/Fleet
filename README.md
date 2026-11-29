@@ -1,5 +1,7 @@
 # FleetMonitor
 
+[![CI](https://github.com/EcrinAvci/Fleet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/EcrinAvci/Fleet/actions/workflows/ci.yml)
+
 Türkçe: [README.tr.md](README.tr.md)
 
 Backend service and Android app that let an operations team monitor remote vehicles (drones):

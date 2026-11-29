@@ -219,6 +219,8 @@ This is a take-home assignment: a backend service and a mobile app that let an o
 
 Command: `dotnet test backend/` and `cd mobile && npm test`.
 
+CI: `.github/workflows/ci.yml` runs on push and pull_request to `main`: a backend job (.NET from `global.json`, `dotnet test backend/`, Testcontainers on the runner's Docker) and a mobile job (Node 22, `npm ci`, `tsc --noEmit`, `eslint .`, `npm test`). The runner's clock has 100 ns ticks and PostgreSQL stores microseconds, so tests that compare a fake-clock time with a stored one must start the clock on a whole microsecond.
+
 ## Phases
 
 Stop after each one (see top of file).
