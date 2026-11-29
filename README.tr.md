@@ -157,6 +157,32 @@ bir açılış sayacını (boot counter) kalıcı olarak saklar ve `seq = bootCo
 
 ## Testler
 
+### Testler nerede
+
+Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/), her modül için bir klasör:
+
+- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/): giriş, hesap kilitleme, rate limit, başarısız giriş yollarının süresi, refresh token'lar, `/me`, placeholder imza anahtarının reddedilmesi.
+- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/): admin endpoint'leri.
+- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/): araç listesi, detay, track, events ve filolar; 404/403 erişim kuralları ve role göre şekillenen DTO'lar dahil.
+- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/): `IngestHandler` kuralları ve gerçek bir Mosquitto container'ı üzerinden smoke test.
+- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/): SignalR hub grupları, broadcaster, offline monitor.
+- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/): ortak test altyapısı, test içermez: PostgreSQL container'ı ve bellekte çalışan API, JWT üretimi, seed kullanıcıları, bir SignalR test istemcisi.
+
+Doğrudan klasörde: health check, HTTP temelleri, loglama, seed, veritabanına bağlanırken açılıştaki tekrar deneme.
+
+Mobil: Jest testleri, test ettikleri kodun yanındaki `__tests__` klasörlerindedir:
+
+- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts): HTTP istemcisi: bearer token, `ProblemDetails` hataları, ağ hataları.
+- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts): refresh tekilleştirme (paralel 401'ler tek bir refresh'i paylaşır), refresh token rotation, oturumun sonlanması.
+- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts): giriş ekranına yazılan sunucu adresinin normalleştirilmesi.
+- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts): hub'ın reddettiği token'dan kurtulma.
+- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts): realtime bağlantı döngüsü: `Subscribed` gelince snapshot, yeniden bağlanma backoff'u, durdurma/arka plan.
+- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts): göreli "son görülme", banner metni, saat.
+- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts): marker renkleri, harita öğeleri, harita sınırları.
+- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts): snapshot'ların ve push'ların birleştirilmesi (sıralama, bilinmeyen araç, bağlantı değişikliği).
+
+### Çalıştırma ve kapsam
+
 ```sh
 dotnet test backend/          # needs Docker running: the tests start a throwaway PostgreSQL container (~30 s)
 cd mobile && npm ci && npm test   # Jest, no device needed (~10 s)

@@ -157,6 +157,32 @@ and send `seq = bootCounter << 32 | messageCounter`.
 
 ## Tests
 
+### Where the tests are
+
+Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/), one folder per module:
+
+- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/): login, lockout, rate limit, timing of failure paths, refresh tokens, `/me`, refusal of the placeholder signing key.
+- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/): admin endpoints.
+- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/): vehicle list, detail, track, events and fleets, including the 404/403 access rules and the role-shaped DTOs.
+- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/): `IngestHandler` rules and the smoke test through a real Mosquitto container.
+- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/): SignalR hub groups, broadcaster, offline monitor.
+- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/): shared test setup, no tests: the PostgreSQL container and the in-memory API, JWT generation, the seeded users, a SignalR test client.
+
+Directly in the folder: health check, HTTP basics, logging, seed, database startup retry.
+
+Mobile: the Jest tests sit in `__tests__` folders next to the code they test:
+
+- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts): HTTP client: bearer token, `ProblemDetails` errors, network errors.
+- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts): refresh de-duplication (parallel 401s share one refresh), refresh token rotation, end of the session.
+- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts): normalising the server URL typed on the login screen.
+- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts): recovery from a rejected hub token.
+- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts): realtime connection loop: snapshot on `Subscribed`, reconnect backoff, stop/background.
+- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts): relative "last seen", banner text, clock time.
+- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts): marker colours, map features, map bounds.
+- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts): merge of snapshots and pushes (ordering, unknown vehicle, connectivity change).
+
+### Run them
+
 ```sh
 dotnet test backend/          # needs Docker running: the tests start a throwaway PostgreSQL container (~30 s)
 cd mobile && npm ci && npm test   # Jest, no device needed (~10 s)
