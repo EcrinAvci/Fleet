@@ -13,7 +13,10 @@ namespace FleetMonitor.Api.Tests.Realtime;
 [Collection("Api")]
 public class OfflineMonitorTests(ApiFixture api) : IAsyncLifetime
 {
-    private readonly FakeTimeProvider _clock = new(DateTimeOffset.UtcNow);
+    // Whole microseconds: PostgreSQL stores timestamptz with microsecond precision, while DateTimeOffset.UtcNow
+    // on Linux has 100 ns ticks, so an unrounded start time would not compare equal after a round trip.
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.UnixEpoch.AddMicroseconds(
+        (DateTimeOffset.UtcNow - DateTimeOffset.UnixEpoch).Ticks / TimeSpan.TicksPerMicrosecond));
     private ApiFactory _factory = null!;
 
     public Task InitializeAsync()
