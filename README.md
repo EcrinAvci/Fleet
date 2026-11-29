@@ -157,29 +157,39 @@ and send `seq = bootCounter << 32 | messageCounter`.
 
 ## Tests
 
+157 backend tests and 76 mobile tests.
+
+- **Backend** (xUnit): integration tests. A run starts a throwaway PostgreSQL container through Testcontainers and
+  boots the real API in memory (`WebApplicationFactory`) against it, with migrations and seed. The realtime tests
+  connect a real SignalR `HubConnection` to that API, and one smoke test publishes through a real Mosquitto
+  container. Tests create JWTs directly instead of logging in. 151 tests need Docker; the other 6 (signing key
+  check, startup retry) are plain unit tests.
+- **Mobile** (Jest): unit tests of the app logic and its HTTP and realtime clients, with fakes in place of the
+  network and the SignalR connection. No device or emulator needed.
+
 ### Where the tests are
 
-Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/), one folder per module:
+Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/) (157 tests), one folder per module:
 
-- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/): login, lockout, rate limit, timing of failure paths, refresh tokens, `/me`, refusal of the placeholder signing key.
-- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/): admin endpoints.
-- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/): vehicle list, detail, track, events and fleets, including the 404/403 access rules and the role-shaped DTOs.
-- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/): `IngestHandler` rules and the smoke test through a real Mosquitto container.
-- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/): SignalR hub groups, broadcaster, offline monitor.
-- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/): shared test setup, no tests: the PostgreSQL container and the in-memory API, JWT generation, the seeded users, a SignalR test client.
+- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/) (30): login, lockout, rate limit, timing of failure paths, refresh tokens, `/me`, refusal of the placeholder signing key.
+- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/) (16): admin endpoints.
+- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/) (41): vehicle list, detail, track, events and fleets, including the 404/403 access rules and the role-shaped DTOs.
+- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/) (31): `IngestHandler` rules (30) and the smoke test through a real Mosquitto container (1).
+- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/) (21): SignalR hub groups (15), offline monitor (5), broadcaster (1).
+- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/) (no tests): shared test setup: the PostgreSQL container and the in-memory API, JWT generation, the seeded users, a SignalR test client.
 
-Directly in the folder: health check, HTTP basics, logging, seed, database startup retry.
+Directly in the folder (18): HTTP basics (7), logging (4), database startup retry (3), health check (2), seed (2).
 
-Mobile: the Jest tests sit in `__tests__` folders next to the code they test:
+Mobile (76 tests): the Jest tests sit in `__tests__` folders next to the code they test:
 
-- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts): HTTP client: bearer token, `ProblemDetails` errors, network errors.
-- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts): refresh de-duplication (parallel 401s share one refresh), refresh token rotation, end of the session.
-- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts): normalising the server URL typed on the login screen.
-- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts): recovery from a rejected hub token.
-- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts): realtime connection loop: snapshot on `Subscribed`, reconnect backoff, stop/background.
-- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts): relative "last seen", banner text, clock time.
-- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts): marker colours, map features, map bounds.
-- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts): merge of snapshots and pushes (ordering, unknown vehicle, connectivity change).
+- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts) (3): HTTP client: bearer token, `ProblemDetails` errors, network errors.
+- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts) (10): refresh de-duplication (parallel 401s share one refresh), refresh token rotation, end of the session.
+- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts) (10): normalising the server URL typed on the login screen.
+- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts) (3): recovery from a rejected hub token.
+- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts) (11): realtime connection loop: snapshot on `Subscribed`, reconnect backoff, stop/background.
+- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts) (14): relative "last seen", banner text, clock time.
+- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts) (14): marker colours, map features, map bounds.
+- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts) (11): merge of snapshots and pushes (ordering, unknown vehicle, connectivity change).
 
 ### Run them
 
@@ -188,7 +198,26 @@ dotnet test backend/          # needs Docker running: the tests start a throwawa
 cd mobile && npm ci && npm test   # Jest, no device needed (~10 s)
 ```
 
-Backend (xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL; tests create JWTs directly):
+A full run ends with `Passed!  - Failed:     0, Passed:   157` (backend) and `Tests:       76 passed, 76 total`
+(mobile). To run one backend test class or one Jest file:
+
+```sh
+dotnet test backend/ --filter "FullyQualifiedName~FleetMonitor.Api.Tests.Realtime.VehicleHubTests"
+cd mobile && npm test -- src/vehicles/__tests__/merge.test.ts
+```
+
+A passing run ends with:
+
+```text
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 6 s - FleetMonitor.Api.Tests.dll (net10.0)
+```
+
+```text
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+```
+
+### What they cover
 
 - **Auth**: login success and failure, lockout, rate limit, timing of failure paths, refresh rotation, reuse of a
   revoked refresh token revokes all of the user's tokens.
@@ -205,6 +234,26 @@ Backend (xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL; tests create
 Mobile (Jest): version merge for snapshots and pushes, refresh de-duplication (parallel 401s share one refresh),
 API client, realtime connection loop (snapshot on `Subscribed`, reconnect backoff, stop/background, recovery from a
 rejected hub token), map data and formatting.
+
+I checked the key tests by breaking the code on purpose, confirming that they fail, and restoring the code. Putting
+every hub connection in the `:full` group fails `Ankara_viewer_receives_nothing_from_Istanbul_and_only_summary_payloads`.
+Removing `ON CONFLICT (vehicle_id, seq) DO NOTHING` from the telemetry insert fails `Duplicate_seq_is_ignored`.
+Treating every message as newer fails `Out_of_order_message_is_stored_in_history_but_does_not_overwrite_the_state`
+and two other late-message tests. In the app, accepting an equal `version` in the merge fails "ignores an older or
+equal version and returns the same object".
+
+### Common failures
+
+- **Docker is not running**: the backend tests fail with
+  `Docker is either not running or misconfigured. Please ensure that Docker is running and that the endpoint is properly configured.`
+  Start Docker Desktop (or the Docker daemon) and run the tests again.
+- **The first run is slow**: Testcontainers pulls `postgres:17` (about 0.7 GB on disk), `eclipse-mosquitto:2.1.4-alpine`
+  and `testcontainers/ryuk` once; later runs reuse them. It needs internet access and free disk space for Docker. To
+  pull the images beforehand:
+
+```sh
+docker pull postgres:17 && docker pull eclipse-mosquitto:2.1.4-alpine
+```
 
 ## Backend development without Docker for the API
 

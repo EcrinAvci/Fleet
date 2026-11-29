@@ -157,38 +157,67 @@ bir açılış sayacını (boot counter) kalıcı olarak saklar ve `seq = bootCo
 
 ## Testler
 
+157 backend testi ve 76 mobil test.
+
+- **Backend** (xUnit): entegrasyon testleri. Her çalıştırma Testcontainers ile geçici bir PostgreSQL container'ı
+  başlatır ve gerçek API'yi buna bağlı olarak bellekte açar (`WebApplicationFactory`), migration'lar ve seed ile
+  birlikte. Realtime testleri bu API'ye gerçek bir SignalR `HubConnection` ile bağlanır; bir smoke test de gerçek bir
+  Mosquitto container'ı üzerinden mesaj yayınlar. Testler giriş yapmak yerine JWT'leri doğrudan üretir. 151 test
+  Docker ister; kalan 6'sı (imza anahtarı kontrolü, açılıştaki tekrar deneme) düz birim testleridir.
+- **Mobil** (Jest): uygulama mantığının ve HTTP ile realtime istemcilerinin birim testleri; ağın ve SignalR
+  bağlantısının yerine sahte nesneler kullanılır. Cihaz veya emülatör gerekmez.
+
 ### Testler nerede
 
-Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/), her modül için bir klasör:
+Backend: [`backend/tests/FleetMonitor.Api.Tests/`](backend/tests/FleetMonitor.Api.Tests/) (157 test), her modül için bir klasör:
 
-- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/): giriş, hesap kilitleme, rate limit, başarısız giriş yollarının süresi, refresh token'lar, `/me`, placeholder imza anahtarının reddedilmesi.
-- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/): admin endpoint'leri.
-- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/): araç listesi, detay, track, events ve filolar; 404/403 erişim kuralları ve role göre şekillenen DTO'lar dahil.
-- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/): `IngestHandler` kuralları ve gerçek bir Mosquitto container'ı üzerinden smoke test.
-- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/): SignalR hub grupları, broadcaster, offline monitor.
-- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/): ortak test altyapısı, test içermez: PostgreSQL container'ı ve bellekte çalışan API, JWT üretimi, seed kullanıcıları, bir SignalR test istemcisi.
+- [`Auth/`](backend/tests/FleetMonitor.Api.Tests/Auth/) (30): giriş, hesap kilitleme, rate limit, başarısız giriş yollarının süresi, refresh token'lar, `/me`, placeholder imza anahtarının reddedilmesi.
+- [`Admin/`](backend/tests/FleetMonitor.Api.Tests/Admin/) (16): admin endpoint'leri.
+- [`Vehicles/`](backend/tests/FleetMonitor.Api.Tests/Vehicles/) (41): araç listesi, detay, track, events ve filolar; 404/403 erişim kuralları ve role göre şekillenen DTO'lar dahil.
+- [`Ingest/`](backend/tests/FleetMonitor.Api.Tests/Ingest/) (31): `IngestHandler` kuralları (30) ve gerçek bir Mosquitto container'ı üzerinden smoke test (1).
+- [`Realtime/`](backend/tests/FleetMonitor.Api.Tests/Realtime/) (21): SignalR hub grupları (15), offline monitor (5), broadcaster (1).
+- [`Infrastructure/`](backend/tests/FleetMonitor.Api.Tests/Infrastructure/) (test içermez): ortak test altyapısı: PostgreSQL container'ı ve bellekte çalışan API, JWT üretimi, seed kullanıcıları, bir SignalR test istemcisi.
 
-Doğrudan klasörde: health check, HTTP temelleri, loglama, seed, veritabanına bağlanırken açılıştaki tekrar deneme.
+Doğrudan klasörde (18): HTTP temelleri (7), loglama (4), veritabanına bağlanırken açılıştaki tekrar deneme (3), health check (2), seed (2).
 
-Mobil: Jest testleri, test ettikleri kodun yanındaki `__tests__` klasörlerindedir:
+Mobil (76 test): Jest testleri, test ettikleri kodun yanındaki `__tests__` klasörlerindedir:
 
-- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts): HTTP istemcisi: bearer token, `ProblemDetails` hataları, ağ hataları.
-- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts): refresh tekilleştirme (paralel 401'ler tek bir refresh'i paylaşır), refresh token rotation, oturumun sonlanması.
-- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts): giriş ekranına yazılan sunucu adresinin normalleştirilmesi.
-- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts): hub'ın reddettiği token'dan kurtulma.
-- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts): realtime bağlantı döngüsü: `Subscribed` gelince snapshot, yeniden bağlanma backoff'u, durdurma/arka plan.
-- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts): göreli "son görülme", banner metni, saat.
-- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts): marker renkleri, harita öğeleri, harita sınırları.
-- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts): snapshot'ların ve push'ların birleştirilmesi (sıralama, bilinmeyen araç, bağlantı değişikliği).
+- [`mobile/src/api/__tests__/apiClient.test.ts`](mobile/src/api/__tests__/apiClient.test.ts) (3): HTTP istemcisi: bearer token, `ProblemDetails` hataları, ağ hataları.
+- [`mobile/src/auth/__tests__/authSession.test.ts`](mobile/src/auth/__tests__/authSession.test.ts) (10): refresh tekilleştirme (paralel 401'ler tek bir refresh'i paylaşır), refresh token rotation, oturumun sonlanması.
+- [`mobile/src/config/__tests__/serverUrl.test.ts`](mobile/src/config/__tests__/serverUrl.test.ts) (10): giriş ekranına yazılan sunucu adresinin normalleştirilmesi.
+- [`mobile/src/realtime/__tests__/hubAuthFailure.test.ts`](mobile/src/realtime/__tests__/hubAuthFailure.test.ts) (3): hub'ın reddettiği token'dan kurtulma.
+- [`mobile/src/realtime/__tests__/realtimeClient.test.ts`](mobile/src/realtime/__tests__/realtimeClient.test.ts) (11): realtime bağlantı döngüsü: `Subscribed` gelince snapshot, yeniden bağlanma backoff'u, durdurma/arka plan.
+- [`mobile/src/vehicles/__tests__/format.test.ts`](mobile/src/vehicles/__tests__/format.test.ts) (14): göreli "son görülme", banner metni, saat.
+- [`mobile/src/vehicles/__tests__/mapData.test.ts`](mobile/src/vehicles/__tests__/mapData.test.ts) (14): marker renkleri, harita öğeleri, harita sınırları.
+- [`mobile/src/vehicles/__tests__/merge.test.ts`](mobile/src/vehicles/__tests__/merge.test.ts) (11): snapshot'ların ve push'ların birleştirilmesi (sıralama, bilinmeyen araç, bağlantı değişikliği).
 
-### Çalıştırma ve kapsam
+### Testleri çalıştırma
 
 ```sh
 dotnet test backend/          # needs Docker running: the tests start a throwaway PostgreSQL container (~30 s)
 cd mobile && npm ci && npm test   # Jest, no device needed (~10 s)
 ```
 
-Backend (xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL; testler JWT'leri doğrudan üretir):
+Tam bir çalıştırma `Passed!  - Failed:     0, Passed:   157` (backend) ve `Tests:       76 passed, 76 total`
+(mobil) ile biter. Tek bir backend test sınıfını veya tek bir Jest dosyasını çalıştırmak için:
+
+```sh
+dotnet test backend/ --filter "FullyQualifiedName~FleetMonitor.Api.Tests.Realtime.VehicleHubTests"
+cd mobile && npm test -- src/vehicles/__tests__/merge.test.ts
+```
+
+Başarılı bir çalıştırma şöyle biter:
+
+```text
+Passed!  - Failed:     0, Passed:    15, Skipped:     0, Total:    15, Duration: 6 s - FleetMonitor.Api.Tests.dll (net10.0)
+```
+
+```text
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+```
+
+### Kapsam
 
 - **Auth**: başarılı ve başarısız giriş, hesap kilitleme, rate limit, başarısız giriş yollarının süresi, refresh
   rotation, iptal edilmiş bir refresh token'ın tekrar kullanılmasının kullanıcının bütün token'larını iptal etmesi.
@@ -205,6 +234,27 @@ Backend (xUnit, `WebApplicationFactory`, Testcontainers PostgreSQL; testler JWT'
 Mobil (Jest): snapshot'lar ve push'lar için `version` ile birleştirme, refresh tekilleştirme (paralel 401'ler tek
 bir refresh'i paylaşır), API istemcisi, realtime bağlantı döngüsü (`Subscribed` gelince snapshot, yeniden bağlanma
 backoff'u, durdurma/arka plan, hub'ın reddettiği token'dan kurtulma), harita verisi ve biçimlendirme.
+
+Önemli testleri, kodu bilerek bozup testlerin başarısız olduğunu görerek ve sonra kodu geri alarak kontrol ettim. Bütün
+hub bağlantılarını `:full` grubuna koymak `Ankara_viewer_receives_nothing_from_Istanbul_and_only_summary_payloads`
+testini başarısız yapar. Telemetri insert'ünden `ON CONFLICT (vehicle_id, seq) DO NOTHING` kaldırılınca
+`Duplicate_seq_is_ignored` başarısız olur. Her mesajı daha yeni saymak
+`Out_of_order_message_is_stored_in_history_but_does_not_overwrite_the_state` testini ve geç gelen mesajlarla ilgili
+iki testi daha başarısız yapar. Uygulamada birleştirmenin eşit `version`'ı kabul etmesi "ignores an older or equal
+version and returns the same object" testini başarısız yapar.
+
+### Sık karşılaşılan hatalar
+
+- **Docker çalışmıyor**: backend testleri şu hatayla başarısız olur:
+  `Docker is either not running or misconfigured. Please ensure that Docker is running and that the endpoint is properly configured.`
+  Docker Desktop'ı (veya Docker daemon'ını) başlatıp testleri tekrar çalıştırın.
+- **İlk çalıştırma yavaş**: Testcontainers `postgres:17` (diskte yaklaşık 0,7 GB), `eclipse-mosquitto:2.1.4-alpine`
+  ve `testcontainers/ryuk` imajlarını bir kez indirir; sonraki çalıştırmalar bunları yeniden kullanır. İnternet
+  erişimi ve Docker için boş disk alanı gerekir. İmajları önceden indirmek için:
+
+```sh
+docker pull postgres:17 && docker pull eclipse-mosquitto:2.1.4-alpine
+```
 
 ## API'yi Docker dışında çalıştırarak backend geliştirme
 
